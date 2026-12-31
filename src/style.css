@@ -1,0 +1,34 @@
+:root { color-scheme: dark; --pearl: #dfe9f5; --dim: #8d9bab; --line: #3a444f; --red: #f0142f; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #000; overflow: hidden; color: var(--pearl); font: 400 17px/1.55 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; word-break: keep-all; }
+body.idle, body.idle * { cursor: none !important; }
+#stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+[hidden] { display: none !important; }
+#spare { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #000; transform-origin: 0 0; font-variant-numeric: tabular-nums; }
+#spare b { font-size: min(70vh, calc(150vw / var(--n, 8))); line-height: 1; font-weight: 700; color: #fff1dc; }
+#spare p { font-size: 7vh; color: #ffc414; }
+kbd { display: inline-block; min-width: 1.75em; padding: .02em .45em; border: 1px solid var(--line); border-bottom-width: 2px; font: inherit; font-size: .86em; text-align: center; color: var(--pearl); background: #0b0e12; }
+
+#intro { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; }
+#go { appearance: none; border: 0; padding: .72em 1.7em; font: inherit; font-size: 22px; font-weight: 700; color: #fff; background: var(--red); cursor: pointer; }
+#demo { appearance: none; border: 0; margin: .5em 0 0 .5em; padding: .72em 1.4em; font: inherit; font-size: 22px; font-weight: 700; color: #000; background: var(--pearl); cursor: pointer; }
+#go:hover { background: #ff2b45; }
+#go:focus-visible, #demo:focus-visible, #msg:focus-visible { outline: 3px solid var(--pearl); outline-offset: 3px; }
+#intro p { display: table; margin: 1em auto 0; padding: .35em 1em; color: var(--pearl); background: rgba(0, 0, 0, .82); font-size: 16px; }
+
+#panel { position: fixed; left: 32px; top: 32px; width: min(470px, calc(100vw - 64px)); max-height: calc(100vh - 64px); overflow: auto; padding: 24px 26px; background: rgba(4, 6, 9, .93); border-left: 6px solid var(--red); }
+#panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; align-items: baseline; }
+#panel dt { white-space: nowrap; } #panel dd { margin: 0; }
+#panel label { display: block; margin: 22px 0 6px; }
+#msg { width: 100%; padding: .55em .7em; font: inherit; color: #fff; background: #0b0e12; border: 1px solid var(--line); }
+#stat { margin-top: 16px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+#handles i { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid var(--pearl); background: rgba(0, 0, 0, .35); cursor: grab; touch-action: none; }
+#handles i.on { border-color: var(--red); background: rgba(240, 20, 47, .45); }
+#handles p { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 80vw; padding: 14px 22px; background: rgba(0, 0, 0, .85); text-align: center; }
+
+#badge { position: fixed; right: 24px; top: 20px; padding: .2em .8em; font-size: 15px; color: #fff; background: var(--red); }
+#power { position: fixed; left: 24px; bottom: 20px; padding: .2em .8em; font-size: 15px; color: #000; background: #ffc414; }
+#toast { position: fixed; left: 50%; bottom: 5vh; transform: translateX(-50%); padding: .45em 1.1em; background: rgba(4, 6, 9, .9); font-size: 19px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#toast.on { opacity: 1; }
+@media (max-width: 640px) { #panel { left: 12px; top: 12px; width: calc(100vw - 24px); padding: 18px; } }

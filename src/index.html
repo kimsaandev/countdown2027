@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>2027 새해 카운트다운</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="벽에 쏘는 2027 새해 카운트다운. WebGPU와 WebGL2로 그리고, 소리까지 브라우저에서 만듭니다. 무료입니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="2027 새해 카운트다운">
+<meta property="og:description" content="새해 복 많이 받으세요. 누구나 마음껏 쓰세요.">
+<meta property="og:url" content="https://kimsaandev.github.io/countdown2027/">
+<meta property="og:image" content="https://kimsaandev.github.io/countdown2027/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="spare" hidden><b></b><p></p></div>
+
+<div id="intro" hidden>
+  <button id="go" type="button">전체화면으로 시작</button>
+  <button id="demo" type="button">자정 미리보기</button>
+  <p>시작하면 소리도 함께 켜집니다. 도움말은 <kbd>H</kbd></p>
+</div>
+
+<div id="handles" hidden><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i>
+  <p>모서리를 끌어 벽에 맞추세요. <kbd>1</kbd>–<kbd>4</kbd>로 모서리를 고르고 방향키로 미세 조정, <kbd>R</kbd> 초기화, <kbd>K</kbd> 완료</p>
+</div>
+
+<aside id="panel" hidden aria-label="조작 도움말">
+  <dl>
+    <dt><kbd>T</kbd></dt><dd>자정 리허설 (20초 전부터 보기, 다시 누르면 종료)</dd>
+    <dt><kbd>K</kbd></dt><dd>화면을 벽에 맞추기 (네 모서리 보정)</dd>
+    <dt><kbd>F</kbd> <kbd>V</kbd></dt><dd>좌우 반전, 상하 반전</dd>
+    <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>밝기 낮추기, 높이기</dd>
+    <dt><kbd>M</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>소리 끄기/켜기, 음량</dd>
+    <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>시계를 0.1초씩 늦추기, 당기기</dd>
+    <dt><kbd>Space</kbd></dt><dd>불꽃 한 발 쏘기</dd>
+    <dt><kbd>S</kbd></dt><dd>양 부르기</dd>
+    <dt><kbd>Enter</kbd></dt><dd>전체화면 켜기/끄기</dd>
+    <dt><kbd>H</kbd></dt><dd>이 도움말 닫기</dd>
+  </dl>
+  <label for="msg">자정 이후 인사말</label>
+  <input id="msg" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+  <p id="stat"></p>
+</aside>
+
+<div id="badge" hidden>리허설 중</div>
+<div id="power" role="status" hidden></div>
+<div id="toast" role="status"></div>
+<script>
+/*JS*/
+</script>
+</body>
+</html>
