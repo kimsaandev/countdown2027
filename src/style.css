@@ -11,16 +11,18 @@ kbd { display: inline-block; min-width: 1.75em; padding: .02em .45em; border: 1p
 
 #intro { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; }
 #go { appearance: none; border: 0; padding: .72em 1.7em; font: inherit; font-size: 22px; font-weight: 700; color: #fff; background: var(--red); cursor: pointer; }
-#demo { appearance: none; border: 0; margin: .5em 0 0 .5em; padding: .72em 1.4em; font: inherit; font-size: 22px; font-weight: 700; color: #000; background: var(--pearl); cursor: pointer; }
+#demo, #opt { appearance: none; border: 0; margin: .5em 0 0 .5em; padding: .72em 1.4em; font: inherit; font-size: 22px; font-weight: 700; color: #000; background: var(--pearl); cursor: pointer; }
 #go:hover { background: #ff2b45; }
-#go:focus-visible, #demo:focus-visible, #msg:focus-visible { outline: 3px solid var(--pearl); outline-offset: 3px; }
+#go:focus-visible, #demo:focus-visible, #opt:focus-visible, #panel input:focus-visible, #panel button:focus-visible { outline: 3px solid var(--pearl); outline-offset: 3px; }
 #intro p { display: table; margin: 1em auto 0; padding: .35em 1em; color: var(--pearl); background: rgba(0, 0, 0, .82); font-size: 16px; }
 
 #panel { position: fixed; left: 32px; top: 32px; width: min(470px, calc(100vw - 64px)); max-height: calc(100vh - 64px); overflow: auto; padding: 24px 26px; background: rgba(4, 6, 9, .93); border-left: 6px solid var(--red); }
 #panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; align-items: baseline; }
 #panel dt { white-space: nowrap; } #panel dd { margin: 0; }
-#panel label { display: block; margin: 22px 0 6px; }
-#msg { width: 100%; padding: .55em .7em; font: inherit; color: #fff; background: #0b0e12; border: 1px solid var(--line); }
+#panel dl { margin-top: 24px; } #panel label { display: block; margin: 12px 0 4px; }
+#panel button { padding: .4em .9em; font: inherit; font-size: 15px; color: #000; background: var(--pearl); border: 0; cursor: pointer; } #close { float: right; } #reset { margin-top: 14px; }
+#bad { color: #ffc414; font-size: 15px; } #bad:not(:empty) { margin-top: 8px; }
+#panel input { width: 100%; padding: .55em .7em; font: inherit; color: #fff; background: #0b0e12; border: 1px solid var(--line); }
 #stat { margin-top: 16px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 
 #handles i { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid var(--pearl); background: rgba(0, 0, 0, .35); cursor: grab; touch-action: none; }

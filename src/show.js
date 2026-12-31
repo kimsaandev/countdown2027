@@ -98,7 +98,7 @@ class Show {
     this.year = [0, 1, 2, 3].map(i => new Slot(20 + i * 2.1)); '2027'.split('').forEach((c, i) => { this.year[i].ch = c; });
     this.echoes = []; this.events = []; this.lines = []; this.lights = []; this.prevD = null; this.prevRemain = null; this.t = 0;
     this.wl = -.36; this.H = .6; this.split = 0; this.flash = 0; this.shake = 0; this.card = null; this.cardT = 0; this.tick = -9; this.tickK = 0;
-    this.shock = -9; this.shellT = 0; this.sheep = null; this.greeting = '새해 복 많이 받으세요'; this.confetti = 0; this.lively = 0; this.festive = 0; this.boomT = -99; this.blast = 0; this.litT = -9; this.tolls = 33;
+    this.shock = -9; this.shellT = 0; this.sheep = null; this.big = '2027'; this.top = 'HAPPY NEW YEAR'; this.greeting = '새해 복 많이 받으세요'; this.confetti = 0; this.lively = 0; this.festive = 0; this.boomT = -99; this.blast = 0; this.litT = -9; this.tolls = 33;
     this.first = true;
   }
   at(dt, f) { this.events.push({ at: this.t + dt, f }); }
@@ -223,8 +223,8 @@ class Show {
     if (tc >= 17) { const u = (tc - 17) % 30; if (u < 12.5) { card = 'B'; ct = u; } else { card = 'C'; ct = u - 12.5; } }
     if (card !== this.card) { this.enterCard(card, t, jump ? 0 : ct); this.card = card; this.cardT = t - ct; }
     const units = 4 * DW + 3 * .078, H = Math.min(1.0, 2 * this.aspect * .88 / units);
-    let x = -units * H / 2; this.H = H;
-    this.year.forEach((s, i) => { s.X = x + DW * H / 2; x += (DW + .078) * H; s.Y = .05; s.S = H; s.step(dt); });
+    const word = /^\d{4}$/.test(this.big) ? null : layoutText(this.big), bh = word ? Math.min(1, 2 * this.aspect * .88 / word.width) : H, span = word ? word.width * bh : units * H;
+    this.H = bh; this.year.forEach((s, i) => { s.X = word ? span * ((i + .5) / 4 - .5) : -span / 2 + (DW / 2 + i * (DW + .078)) * H; s.Y = .05; s.S = bh; s.step(dt); }); // the sheep hops along these even when a word stands there
     const hot = Math.exp(-Math.max(0, t - this.boomT) * .9);
     this.year.forEach((s, i) => this.drawSlot(s, t, { N: 10, split: 1, morph: .6, twist: 1, amt: () => 1, glow: .5 + hot * .4, col: k => SAEK[(k + (i & 1 ? 0 : 0)) % 10] }));
     this.lines.forEach(l => this.drawLine(l, t)); this.lines = this.lines.filter(l => l.t1 == null || t - l.t1 < 1.6);
@@ -236,7 +236,7 @@ class Show {
   }
   toll(t, card) {
     const k = ++this.tolls; this.sound?.bell(.5 - .006 * k); fr.waves.push([0, .1, .42, -.17]); this.tick = t; this.tickK = .5;
-    if (card !== 'B') this.year.forEach(s => { this.echo(s, t, 5.5, .34, 10, 1.5, 11); s.bv -= .22; });
+    if (card !== 'B') this.year.forEach(s => { if (s.on) this.echo(s, t, 5.5, .34, 10, 1.5, 11); s.bv -= .22; });
   }
   enterCard(c, t, ct) {
     this.lines.forEach(l => l.t1 ??= t);
@@ -248,10 +248,18 @@ class Show {
       L.forEach((l, i) => { const st = .055; this.lines.push({ L: l, h, x: 0, y, t0, t1: null, stag: st, dur: .42, N: 3, hue: i * 4 }); y -= h + g; t0 += l.items.reduce((a, q) => a + q.g.s.length, 0) * st + .1; });
     } else {
       this.wlT = -.55; const first = c === 'A';
-      this.year.forEach((s, i) => { s.on = false; s.tOff = -99; s.tc = -9; s.prev = null; s.show(t + (first ? .10 : .25) + i * (first ? .05 : .09), first ? 17 : 11, first ? 1.9 : 1.6); });
-      const l = layoutText('HAPPY NEW YEAR'), H = Math.min(1.0, 2 * this.aspect * .88 / (4 * DW + .234)), W = (4 * DW + .234) * H, h = W / l.width;
-      this.lines.push({ L: l, h, x: 0, y: .05 + H + .105, t0: t + (first ? 1.5 : 6.6), t1: null, stag: .05, dur: .5, N: 3, hue: -1 });
+      const word = /^\d{4}$/.test(this.big) ? null : layoutText(this.big), bh = word && Math.min(1, 2 * this.aspect * .88 / word.width);
+      if (word) this.lines.push({ L: word, h: bh, x: 0, y: .05, t0: t + (first ? .1 : .25), t1: null, stag: .05, dur: .55, N: 7, hue: 0, big: true });
+      this.year.forEach((s, i) => { s.on = false; s.tOff = -99; s.tc = -9; s.prev = null; if (!word) s.show(t + (first ? .10 : .25) + i * (first ? .05 : .09), first ? 17 : 11, first ? 1.9 : 1.6); });
+      const l = layoutText(this.top), H = Math.min(1.0, 2 * this.aspect * .88 / (4 * DW + .234)), W = (4 * DW + .234) * H, h = Math.min(.44, W / l.width, Math.max(.3, 1.31 - (bh || H))); // short texts stay below the top edge
+      this.lines.push({ L: l, h, x: 0, y: .05 + (bh || H) + .105, t0: t + (first ? 1.5 : 6.6), t1: null, stag: .05, dur: .5, N: 3, hue: -1 });
     }
+  }
+  // The three texts of the party. Four digits fly in as the big ribbon numerals; anything else is written as one big line.
+  setTexts(big, top, greeting) {
+    const same = big === this.big && top === this.top && greeting === this.greeting; Object.assign(this, { big, top, greeting }); if (same) return;
+    if (/^\d{4}$/.test(big)) [...big].forEach((c, i) => { this.year[i].ch = c; this.year[i].prev = null; });
+    if (this.card) { this.card = null; this.sheep = null; }
   }
   splitGreeting(txt) {
     const words = txt.trim().split(/\s+/), one = layoutText(txt);
@@ -273,7 +281,7 @@ class Show {
         pushStrand(S_STROKE, base, 0, rw * .5, 0, [0, 0, 0], 0, r0, e, 0, fade, KIND_BAND, -1);
         for (let j = 0; j < l.N; j++) {
           const mid = j === (l.N - 1) / 2, c = SAEK[(it.x * 2.3 + l.hue + 40 | 0) % 10];
-          pushStrand(S_STROKE, base, (j - (l.N - 1) / 2) * rw / l.N, .43 * rw / l.N, hue * .37 + k + j * 5.3, l.hue < 0 ? SAEK[3] : c, l.hue < 0 ? .55 : mid ? 1 : 0, r0, e, .8, fade, KIND_STRAND, a < 1 ? e : (((t - l.t0) * .5 + it.x * -.06) % 3.2) * 1.2 - .1);
+          pushStrand(S_STROKE, base, (j - (l.N - 1) / 2) * rw / l.N, .43 * rw / l.N, hue * .37 + k + j * 5.3, l.big ? SAEK[j % 10] : l.hue < 0 ? SAEK[3] : c, l.big ? 1 : l.hue < 0 ? .55 : mid ? 1 : 0, r0, e, .8, fade, KIND_STRAND, a < 1 ? e : (((t - l.t0) * .5 + it.x * -.06) % 3.2) * 1.2 - .1);
         }
         if (a < .9 && Math.random() < .3 && fr.emits.length < 18) {
           const i = Math.min(S_STROKE - 1, Math.floor(e * S_STROKE)), w = (base + i) * PF;

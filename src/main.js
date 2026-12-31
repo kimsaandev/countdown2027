@@ -3,11 +3,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s);
 const TARGET = new Date(2027, 0, 1, 0, 0, 0).getTime();
-const DEF = { warp: [[0, 0], [1, 0], [1, 1], [0, 1]], flipX: false, flipY: false, exposure: 1, vol: .85, muted: false, offset: 0, msg: '새해 복 많이 받으세요' };
+const DEF = { warp: [[0, 0], [1, 0], [1, 1], [0, 1]], flipX: false, flipY: false, exposure: 1, vol: .85, muted: false, offset: 0, big: '2027', top: 'HAPPY NEW YEAR', msg: '새해 복 많이 받으세요' };
 const KEY = 'countdown2027';
 const cfg = { ...DEF, ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })() };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { } };
-if (Q.has('msg')) cfg.msg = Q.get('msg');
+const TEXTS = ['big', 'top', 'msg'], textOf = k => layoutText(cfg[k] || '').items.length ? cfg[k] : DEF[k]; // nothing drawable: the default
+for (const k of TEXTS) if (Q.has(k)) cfg[k] = Q.get(k).trim().slice(0, 40);
 
 // ── Clock: follows the system clock, but moves smoothly between corrections
 const clock = {
@@ -19,7 +20,7 @@ const clock = {
 setInterval(() => clock.sync(), 1000);
 
 const sound = new Sound(); sound.vol = cfg.vol; sound.muted = cfg.muted;
-const show = new Show(sound); show.greeting = cfg.msg;
+const show = new Show(sound), applyTexts = () => show.setTexts(...TEXTS.map(textOf)); applyTexts();
 let R = null, scale = 1, started = false, fitting = false, corner = 0, grid = 0, last = 0, simT = 0, frames = [], booting = false;
 
 // ── Projective warp: output pixel → picture coordinate
@@ -48,7 +49,7 @@ async function boot() {
   if (!R) { dead3d = true; booting = false; toast('그래픽 가속을 쓸 수 없어 숫자만 표시합니다. 최신 Chrome이나 Edge로 열어 보세요.'); return; }
   show.quality = R.big ? 1 : .6; scale = 1; layout(); if (!ran) await refreshRate();
   if (!Q.has('nobench') && Math.abs(clock.real()) > 30) await bench();
-  adapt.best = scale; adapt.wait = 60; adapt.t = 0; booting = false; last = 0; frames = [];
+  adapt.best = hurried ? 1 : scale; adapt.wait = 60; adapt.t = 0; booting = false; last = 0; frames = [];
 }
 // The canvas is at most about 2560×1440 and the browser scales it up: on a wall nobody can tell it
 // from 4K, and it leaves memory and power for whatever else the laptop is doing.
@@ -63,15 +64,19 @@ const refreshRate = () => new Promise(done => { const d = []; let l = 0, n = 0; 
 const postOf = () => ({ H: Hm, exposure: cfg.exposure * 1.05, bloom: .17, feather: fitting ? .0001 : .012, grid });
 
 // Rehearse the heaviest second of the night off-screen, then pick a resolution that holds 60 fps.
+let hurried = false;
 async function bench() {
   const s = new Show(null); s.quality = show.quality; const asp = innerWidth / innerHeight; let t = 0;
   const run = n => { for (let i = 0; i < n; i++) { t += 1 / 60; R.render(s.frame(t, 1 / 60, 1.0 - t, asp), t, 1 / 60, postOf(), false); } };
-  const time = async n => { await R.finish(); const a = performance.now(); run(n); await R.finish(); return (performance.now() - a) / n; };
-  run(70); let ms = await time(10); run(40); ms = Math.max(ms, await time(10)); run(50); // the burst, the converging lines, the first shells
+  // A busy or slow GPU must not leave the wall black: after 1.6 s the show starts anyway and pace() settles the size.
+  const t0 = performance.now(), left = () => 1600 - (performance.now() - t0);
+  const time = async n => { const a = performance.now(); run(n); await Promise.race([R.finish(), new Promise(q => setTimeout(q, Math.max(60, left())))]); return (performance.now() - a) / n; };
+  let ms = 0; for (let i = 0; i < 17 && left() > 0 && !R.dead; i++) { const m = await time(10); if (i > 6) ms = Math.max(ms, m); else if (left() <= 0) ms = m; } // burst, converging lines, first shells
   for (let pass = 0; pass < 3; pass++) {
-    ms = Math.max(pass ? 0 : ms, await time(10)); R.benchMs = ms;
-    if (ms < 12.5 || scale <= .5) break; scale = Math.max(.5, scale * Math.max(.6, Math.sqrt(10.5 / ms))); layout();
+    R.benchMs = ms; if (ms < 12.5 || scale <= .5) break; scale = Math.max(.5, scale * Math.max(.6, Math.sqrt(10.5 / ms))); layout();
+    if (left() <= 0) break; ms = await time(10);
   }
+  hurried = left() <= 0;
   R.clearParticles?.();
 }
 
@@ -106,7 +111,7 @@ setInterval(() => { const p = performance.now(); if (beat && p - beat > 300) spa
 function spare(p) {
   if (!ran && !dead3d) return; downSince ||= p; const raw = last ? (p - last) / 1000 : 1 / 60; last = p; const dt = clamp(raw, .001, .05); simT += dt; const rem = clock.remain(p);
   show.frame(simT, dt, rem, innerWidth / innerHeight); if (p - downSince < 350 && !dead3d) return;
-  const D = Math.ceil(rem), e = $('#spare'), s = D > 0 ? clockString(D) : '2027'; if (e.hidden) { e.hidden = false; e.style.transform = cssWarp(); } if (e.firstElementChild.textContent !== s) { e.firstElementChild.textContent = s; e.style.setProperty('--n', s.length); } e.lastElementChild.textContent = D > 0 ? '' : cfg.msg;
+  const D = Math.ceil(rem), e = $('#spare'), s = D > 0 ? clockString(D) : textOf('big'); if (e.hidden) { e.hidden = false; e.style.transform = cssWarp(); } if (e.firstElementChild.textContent !== s) { e.firstElementChild.textContent = s; e.style.setProperty('--n', s.length); } e.lastElementChild.textContent = D > 0 ? '' : textOf('msg');
 }
 // the same wall fitting, for the plain numerals
 function cssWarp() {
@@ -135,8 +140,18 @@ let idleT; const wake = () => { document.body.classList.remove('idle'); clearTim
 addEventListener('pointermove', wake); wake();
 $('#go').addEventListener('click', () => start());
 $('#demo').addEventListener('click', () => { start(); if (!nearMidnight()) rehearse(true); });
-$('#msg').value = cfg.msg; $('#msg').addEventListener('input', e => { cfg.msg = e.target.value.trim() || DEF.msg; show.greeting = cfg.msg; save(); });
-$('#msg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
+$('#opt').addEventListener('click', () => { $('#panel').hidden = false; showStat(); });
+$('#close').addEventListener('click', () => { $('#panel').hidden = true; $('#close').blur(); wake(); });
+// Texts: saved as typed, shown on the wall half a second later. An empty box means the default.
+let txT; const fillTexts = () => TEXTS.forEach(k => { $('#' + k).value = cfg[k]; });
+const checkTexts = () => { const bad = [...new Set(TEXTS.flatMap(k => [...cfg[k]]).filter(c => !/\s/.test(c) && !glyphStrokes(c)))]; $('#bad').textContent = bad.length ? `표시할 수 없는 글자는 빠집니다: ${bad.join(' ')}` : ''; };
+fillTexts(); checkTexts();
+TEXTS.forEach(k => { const e = $('#' + k); e.placeholder = DEF[k];
+  e.addEventListener('input', () => { cfg[k] = e.value.trim(); save(); checkTexts(); clearTimeout(txT); txT = setTimeout(applyTexts, 500); });
+  e.addEventListener('keydown', q => { q.stopPropagation(); if (!q.isComposing && (q.key === 'Enter' || q.key === 'Escape')) e.blur(); }); });
+$('#reset').addEventListener('click', () => { TEXTS.forEach(k => { cfg[k] = DEF[k]; }); save(); fillTexts(); checkTexts(); applyTexts(); $('#reset').blur(); });
+// keys are locked in the last minute, so anything still open must close by itself
+setInterval(() => { if (!nearMidnight() || Q.has('t')) return; if (!$('#panel').hidden) { document.activeElement?.blur(); $('#panel').hidden = true; } if (fitting) fit(false); }, 1000);
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return; const k = e.key.length === 1 ? e.key : e.key, c = e.code;

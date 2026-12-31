@@ -23,14 +23,24 @@
 <div id="intro" hidden>
   <button id="go" type="button">전체화면으로 시작</button>
   <button id="demo" type="button">자정 미리보기</button>
-  <p>시작하면 소리도 함께 켜집니다. 도움말은 <kbd>H</kbd></p>
+  <button id="opt" type="button">옵션</button>
+  <p>시작하면 소리도 함께 켜집니다. 옵션과 단축키는 <kbd>H</kbd></p>
 </div>
 
 <div id="handles" hidden><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i>
   <p>모서리를 끌어 벽에 맞추세요. <kbd>1</kbd>–<kbd>4</kbd>로 모서리를 고르고 방향키로 미세 조정, <kbd>R</kbd> 초기화, <kbd>K</kbd> 완료</p>
 </div>
 
-<aside id="panel" hidden aria-label="조작 도움말">
+<aside id="panel" hidden aria-label="옵션과 도움말">
+  <button id="close" type="button" aria-label="옵션 닫기">닫기</button>
+  <label for="big">큰 글자</label>
+  <input id="big" type="text" maxlength="12" autocomplete="off" spellcheck="false">
+  <label for="top">첫 번째 문구</label>
+  <input id="top" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+  <label for="msg">두 번째 문구</label>
+  <input id="msg" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+  <p id="bad" role="status"></p>
+  <button id="reset" type="button">기본 문구로 되돌리기</button>
   <dl>
     <dt><kbd>T</kbd></dt><dd>자정 리허설 (20초 전부터 보기, 다시 누르면 종료)</dd>
     <dt><kbd>K</kbd></dt><dd>화면을 벽에 맞추기 (네 모서리 보정)</dd>
@@ -41,10 +51,8 @@
     <dt><kbd>Space</kbd></dt><dd>불꽃 한 발 쏘기</dd>
     <dt><kbd>S</kbd></dt><dd>양 부르기</dd>
     <dt><kbd>Enter</kbd></dt><dd>전체화면 켜기/끄기</dd>
-    <dt><kbd>H</kbd></dt><dd>이 도움말 닫기</dd>
+    <dt><kbd>H</kbd></dt><dd>옵션 열기, 닫기</dd>
   </dl>
-  <label for="msg">자정 이후 인사말</label>
-  <input id="msg" type="text" maxlength="40" autocomplete="off" spellcheck="false">
   <p id="stat"></p>
 </aside>
 
