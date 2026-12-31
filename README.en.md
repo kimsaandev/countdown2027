@@ -20,33 +20,49 @@ The on-screen buttons and help are in Korean. The texts shown at midnight can be
 
 To use it offline, [download the zip](https://github.com/kimsaandev/countdown2027/releases/latest/download/countdown2027.zip) and open `countdown2027.html`. On Windows, `start.cmd` in the same folder opens it full screen, on the projector if one is connected as an extended display. Quit with Alt+F4.
 
+## Options
+
+Press the **옵션** (Options) button on the start screen, or H. Close it with **닫기** (Close) or H.
+
+![The options panel](options.jpg)
+
+### Change the texts
+
+The three boxes are, from top to bottom:
+
+| Box | Default | When it appears | Address parameter |
+|---|---|---|---|
+| 큰 글자 (Big text) | 2027 | Right after midnight | `big` |
+| 첫 번째 문구 (First line) | HAPPY NEW YEAR | Just above the big text | `top` |
+| 두 번째 문구 (Second line) | 새해 복 많이 받으세요 (Happy New Year) | About 17 seconds after midnight, then in turn | `msg` |
+
+- What you type is saved at once and is still there next time.
+- An empty box, or the **기본 문구로 되돌리기** (Reset texts) button, brings back the default.
+- You can use Latin letters, Korean, digits and `! . , - ~ ♥`. Other characters are left out, and the panel tells you which.
+- You can also send a link with your own texts: `https://kimsaandev.github.io/countdown2027/?top=HAPPY NEW YEAR&msg=CHEERS TO 2027!`
+
+### Shortcuts
+
 | Key | What it does |
 |---|---|
-| T | Rehearse from 20 seconds before midnight |
-| K | Fit the picture to the wall by dragging its four corners |
+| T | Rehearse from 20 seconds before midnight (press again to stop) |
+| K | Fit the picture to the wall by its four corners |
 | F, V | Flip horizontally, vertically |
-| [ , ] | Brightness |
+| [ , ] | Darker, brighter |
 | M, ↑, ↓ | Mute, volume |
-| , and . | Delay or advance the clock by 0.1 s |
-| Space, S | Launch a firework, call the sheep |
+| `,` and `.` | Delay or advance the clock by 0.1 s |
+| Space | Launch a firework |
+| S | Call the sheep |
 | Enter | Full screen on or off |
-| H | Options (change the texts) and all shortcuts |
+| H | Open or close the options |
 
-From 75 seconds before midnight until 20 seconds after, only the volume keys work, so nothing can interrupt the countdown.
+While fitting the wall (K), pick a corner with `1` to `4` and nudge it with the arrow keys. Hold Shift to move ten times as far. `R` resets, and `K` or Enter saves.
 
-## Change the texts
+### Status line
 
-Press **옵션** (Options) or H. The three boxes are, from top to bottom:
+The last line of the panel shows the graphics API (WebGPU or WebGL2), resolution, frames per second and clock correction, plus the battery level on devices that have one.
 
-| Box | Default | Address parameter |
-|---|---|---|
-| Big text | 2027 | `big` |
-| First line | HAPPY NEW YEAR | `top` |
-| Second line | 새해 복 많이 받으세요 (Happy New Year) | `msg` |
-
-You can use Latin letters, Korean, digits and `! . , - ~ ♥`. An empty box brings back the default. The address works too, which is handy for sending a personal link:
-
-`https://kimsaandev.github.io/countdown2027/?top=HAPPY NEW YEAR&msg=CHEERS TO 2027!`
+The panel closes by itself 75 seconds before midnight. From then until 20 seconds after midnight, only the volume keys work.
 
 ## Before the party
 
