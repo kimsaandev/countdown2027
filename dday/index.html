@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>목표 D-day 벽시계</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 115%, rgba(37, 99, 235, .28), transparent 60%),
+      radial-gradient(90% 70% at 50% -10%, rgba(14, 42, 92, .55), transparent 65%),
+      linear-gradient(180deg, #020617 0%, #030b1f 55%, #01030a 100%);
+    color: #eaf4ff;
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+      "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button, input { font: inherit; }
+  button { min-height: 2.25rem; cursor: pointer; }
+
+  #stars { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #stage {
+    position: relative;
+    z-index: 1;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: clamp(1rem, 4vh, 3rem) clamp(1rem, 5vw, 4rem)
+             calc(clamp(4.5rem, 10vh, 6.5rem) + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    transition: filter .25s ease;
+    will-change: transform, filter;
+  }
+  #stage.flipped { transform: scaleX(-1); }
+
+  .now {
+    font-size: clamp(.95rem, 2.2vw, 1.35rem);
+    font-weight: 600;
+    letter-spacing: .14em;
+    color: rgba(186, 220, 255, .72);
+    font-variant-numeric: tabular-nums;
+    margin: 0 0 clamp(.6rem, 2.4vh, 1.6rem);
+  }
+  .now .clock { color: rgba(234, 244, 255, .92); }
+
+  #goal {
+    margin: 0;
+    max-width: 92vw;
+    font-size: clamp(1.9rem, 6.5vw, 4.6rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -.01em;
+    color: #ffffff;
+    text-shadow: 0 0 34px rgba(96, 180, 255, .35);
+    overflow-wrap: anywhere;
+  }
+
+  #dday {
+    margin: clamp(.2rem, 1vh, .8rem) 0 0;
+    font-size: clamp(5.2rem, 23vw, 21rem);
+    font-weight: 900;
+    line-height: .98;
+    letter-spacing: -.035em;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #ffffff 18%, #bfe3ff 55%, #38bdf8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    filter: drop-shadow(0 0 42px rgba(56, 189, 248, .38));
+    white-space: nowrap;
+  }
+  #dday.today {
+    background: linear-gradient(180deg, #ffffff 15%, #fde68a 55%, #f59e0b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 0 46px rgba(245, 158, 11, .45));
+  }
+
+  #target {
+    margin: clamp(.7rem, 2.6vh, 1.8rem) 0 0;
+    font-size: clamp(1.15rem, 3.4vw, 2.1rem);
+    font-weight: 700;
+    color: rgba(219, 238, 255, .95);
+  }
+  #remain {
+    margin: .45rem 0 0;
+    font-size: clamp(.95rem, 2.4vw, 1.3rem);
+    font-weight: 600;
+    color: rgba(147, 197, 253, .85);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .04em;
+  }
+
+  .progress-wrap {
+    width: min(880px, 88vw);
+    margin-top: clamp(1.6rem, 5vh, 3.2rem);
+  }
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: .55rem;
+    font-size: clamp(.8rem, 2vw, 1rem);
+    font-weight: 600;
+    color: rgba(186, 220, 255, .68);
+    font-variant-numeric: tabular-nums;
+  }
+  .progress-meta .pct {
+    font-size: clamp(1.05rem, 2.8vw, 1.5rem);
+    font-weight: 800;
+    color: #7dd3fc;
+  }
+  .bar {
+    height: clamp(10px, 1.8vh, 16px);
+    border-radius: 999px;
+    background: rgba(148, 197, 255, .16);
+    box-shadow: inset 0 0 0 1px rgba(148, 197, 255, .14);
+    overflow: hidden;
+  }
+  #fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563eb, #38bdf8, #bae6fd);
+    box-shadow: 0 0 18px rgba(56, 189, 248, .65);
+    transition: width 1s linear;
+  }
+
+  /* ---- controls + hint ---- */
+  #controls {
+    position: fixed;
+    z-index: 3;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(2.6rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    display: flex;
+    gap: .45rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: 94vw;
+    transition: opacity .6s ease;
+  }
+  #controls button {
+    border: 1px solid rgba(148, 197, 255, .28);
+    background: rgba(8, 25, 52, .55);
+    color: rgba(219, 238, 255, .92);
+    border-radius: 999px;
+    padding: .42rem .95rem;
+    font-size: .88rem;
+    font-weight: 700;
+    backdrop-filter: blur(6px);
+  }
+  #controls button:active { background: rgba(37, 99, 235, .55); }
+  body.idle #controls { opacity: 0; pointer-events: none; }
+
+  #hint {
+    position: fixed;
+    z-index: 3;
+    left: 0; right: 0;
+    bottom: calc(.85rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    margin: 0;
+    text-align: center;
+    font-size: clamp(.78rem, 2vw, .95rem);
+    font-weight: 600;
+    letter-spacing: .06em;
+    color: rgba(165, 205, 250, .55);
+    pointer-events: none;
+  }
+
+  #toast {
+    position: fixed;
+    z-index: 5;
+    left: 50%;
+    top: clamp(1rem, 4vh, 2.2rem);
+    transform: translate(-50%, -8px);
+    background: rgba(8, 25, 52, .82);
+    border: 1px solid rgba(125, 211, 252, .4);
+    color: #e0f2fe;
+    border-radius: 999px;
+    padding: .5rem 1.15rem;
+    font-weight: 700;
+    font-size: .95rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease;
+    backdrop-filter: blur(8px);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---- settings panel ---- */
+  #panel-backdrop {
+    position: fixed; inset: 0; z-index: 10;
+    background: rgba(1, 4, 14, .62);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  #panel-backdrop.open { display: flex; }
+  .panel {
+    width: min(440px, 100%);
+    background: linear-gradient(180deg, #0a1c3d, #06122a);
+    border: 1px solid rgba(125, 211, 252, .32);
+    border-radius: 20px;
+    padding: 1.6rem 1.5rem 1.4rem;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .6);
+    text-align: left;
+  }
+  .panel h2 { margin: 0 0 .3rem; font-size: 1.35rem; font-weight: 800; color: #fff; }
+  .panel .sub { margin: 0 0 1.2rem; font-size: .9rem; color: rgba(186, 220, 255, .75); line-height: 1.5; }
+  .panel label { display: block; font-size: .88rem; font-weight: 700; color: #bae6fd; margin: 0 0 .4rem; }
+  .panel input[type="text"], .panel input[type="date"] {
+    width: 100%;
+    min-height: 3rem;
+    border-radius: 12px;
+    border: 1px solid rgba(125, 211, 252, .35);
+    background: rgba(2, 10, 28, .75);
+    color: #fff;
+    padding: .65rem .9rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 1.05rem;
+    color-scheme: dark;
+  }
+  .panel input:focus { outline: 2px solid #38bdf8; outline-offset: 1px; }
+  .presets { display: flex; gap: .45rem; flex-wrap: wrap; margin: -.35rem 0 1.15rem; }
+  .presets button {
+    border: 1px solid rgba(125, 211, 252, .35);
+    background: rgba(37, 99, 235, .18);
+    color: #dbeafe;
+    border-radius: 999px;
+    padding: .35rem .85rem;
+    font-size: .86rem;
+    font-weight: 700;
+  }
+  .panel-actions { display: flex; gap: .6rem; }
+  .panel-actions button {
+    flex: 1;
+    min-height: 3.1rem;
+    border-radius: 12px;
+    font-size: 1.02rem;
+    font-weight: 800;
+    border: 1px solid rgba(125, 211, 252, .35);
+  }
+  #save-btn { background: linear-gradient(180deg, #38bdf8, #2563eb); color: #fff; border: none; }
+  #cancel-btn { background: transparent; color: rgba(219, 238, 255, .9); }
+  #panel-error { display: none; margin: 0 0 .9rem; color: #fca5a5; font-size: .9rem; font-weight: 700; }
+
+  @media (max-height: 560px) {
+    #dday { font-size: clamp(4rem, 34vh, 10rem); }
+    .now { margin-bottom: .3rem; }
+    .progress-wrap { margin-top: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #fill, #controls, #toast, #stage { transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+
+<main id="stage">
+  <p class="now"><span id="today"></span> · <span class="clock" id="clock"></span></p>
+  <h1 id="goal">올해 목표</h1>
+  <p id="dday">D-0</p>
+  <p id="target"></p>
+  <p id="remain"></p>
+  <div class="progress-wrap" aria-label="진행률">
+    <div class="progress-meta">
+      <span id="start-label"></span>
+      <span class="pct" id="pct">0%</span>
+      <span id="end-label"></span>
+    </div>
+    <div class="bar"><div id="fill"></div></div>
+  </div>
+</main>
+
+<nav id="controls" aria-label="벽시계 조작">
+  <button type="button" id="btn-settings">설정</button>
+  <button type="button" id="btn-fullscreen">전체화면</button>
+  <button type="button" id="btn-flip">좌우반전</button>
+  <button type="button" id="btn-dim" aria-label="밝기 낮추기">밝기 −</button>
+  <button type="button" id="btn-bright" aria-label="밝기 높이기">밝기 +</button>
+</nav>
+<p id="hint">H 설정 · Enter 전체화면 · F 좌우반전 · [ ] 밝기</p>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="panel-backdrop">
+  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <h2 id="panel-title">목표 설정</h2>
+    <p class="sub">벽에 쏴 두고 매일 보는 목표를 정해요. 저장하면 주소에 남아 새로고침해도 그대로 유지돼요.</p>
+    <label for="goal-input">목표 이름</label>
+    <input type="text" id="goal-input" maxlength="40" placeholder="예: 올해 목표, 시험 합격, 여행 출발" autocomplete="off" />
+    <label for="date-input">목표 날짜</label>
+    <input type="date" id="date-input" />
+    <div class="presets" aria-label="빠른 날짜 선택">
+      <button type="button" data-preset="30">30일 뒤</button>
+      <button type="button" data-preset="100">100일 뒤</button>
+      <button type="button" data-preset="newyear">다음 1월 1일</button>
+    </div>
+    <p id="panel-error"></p>
+    <div class="panel-actions">
+      <button type="button" id="cancel-btn">취소</button>
+      <button type="button" id="save-btn">저장</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var WEEKDAYS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+  var DAY = 86400000;
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function toKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseKey(key) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || "");
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function nextNewYear(from) {
+    var jan1 = new Date(from.getFullYear(), 0, 1);
+    return from >= jan1 ? new Date(from.getFullYear() + 1, 0, 1) : jan1;
+  }
+  function fmtDate(d) {
+    return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + WEEKDAYS[d.getDay()];
+  }
+  function fmtShort(d) {
+    return d.getFullYear() + "." + pad(d.getMonth() + 1) + "." + pad(d.getDate());
+  }
+
+  /* ---------- state (kept in the URL hash so a refresh/bookmark keeps it) ---------- */
+  var now0 = new Date();
+  var state = {
+    goal: "올해 목표",
+    target: nextNewYear(now0),
+    start: new Date(now0.getFullYear(), 0, 1)
+  };
+  (function loadFromHash() {
+    try {
+      var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+      var g = params.get("g"), d = parseKey(params.get("d")), s = params.get("s");
+      if (g) state.goal = g.slice(0, 40);
+      if (d) state.target = d;
+      if (s && !isNaN(+s)) state.start = new Date(+s);
+      else if (d) state.start = new Date();
+    } catch (e) { /* keep defaults */ }
+  })();
+  function persist() {
+    try {
+      var params = new URLSearchParams();
+      params.set("g", state.goal);
+      params.set("d", toKey(state.target));
+      params.set("s", String(state.start.getTime()));
+      history.replaceState(null, "", "#" + params.toString());
+    } catch (e) { /* in-memory only */ }
+  }
+
+  /* ---------- elements ---------- */
+  var el = {};
+  ["stage", "today", "clock", "goal", "dday", "target", "remain", "fill", "pct",
+   "start-label", "end-label", "toast", "panel-backdrop", "goal-input",
+   "date-input", "panel-error"].forEach(function (id) { el[id] = document.getElementById(id); });
+
+  var toastTimer = null;
+  function toast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.classList.remove("show"); }, 1600);
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    var now = new Date();
+    var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var targetMid = new Date(state.target.getFullYear(), state.target.getMonth(), state.target.getDate());
+    var diffDays = Math.round((targetMid - todayMid) / DAY);
+
+    el.today.textContent = fmtDate(now);
+    el.clock.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+    el.goal.textContent = state.goal;
+
+    if (diffDays > 0) {
+      el.dday.textContent = "D-" + diffDays;
+      el.dday.classList.remove("today");
+    } else if (diffDays === 0) {
+      el.dday.textContent = "D-DAY";
+      el.dday.classList.add("today");
+    } else {
+      el.dday.textContent = "D+" + (-diffDays);
+      el.dday.classList.remove("today");
+    }
+
+    el.target.textContent = fmtDate(state.target) + "까지";
+
+    var msLeft = targetMid - now;
+    if (diffDays > 0) {
+      var h = Math.floor((msLeft % DAY) / 3600000);
+      var m = Math.floor((msLeft % 3600000) / 60000);
+      var s = Math.floor((msLeft % 60000) / 1000);
+      el.remain.textContent = Math.floor(msLeft / DAY) + "일 " + pad(h) + ":" + pad(m) + ":" + pad(s) + " 남았어요";
+    } else if (diffDays === 0) {
+      el.remain.textContent = "오늘이 바로 그날이에요";
+    } else {
+      el.remain.textContent = (-diffDays) + "일 지났어요";
+    }
+
+    var span = targetMid - state.start;
+    var pct = span > 0 ? ((now - state.start) / span) * 100 : (diffDays <= 0 ? 100 : 0);
+    pct = Math.max(0, Math.min(100, pct));
+    el.fill.style.width = pct.toFixed(2) + "%";
+    el.pct.textContent = (pct >= 99.95 ? "100" : pct.toFixed(1)) + "%";
+    el["start-label"].textContent = fmtShort(state.start);
+    el["end-label"].textContent = fmtShort(state.target);
+  }
+  render();
+  setInterval(render, 1000);
+
+  /* ---------- stars ---------- */
+  var canvas = document.getElementById("stars");
+  var ctx = canvas.getContext("2d");
+  var stars = [];
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function sizeStars() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(innerWidth * dpr);
+    canvas.height = Math.floor(innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var count = Math.round(Math.min(260, Math.max(90, innerWidth * innerHeight / 9000)));
+    stars = [];
+    for (var i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * innerWidth,
+        y: Math.random() * innerHeight,
+        r: Math.random() * 1.5 + 0.4,
+        base: Math.random() * 0.55 + 0.25,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.9 + 0.25
+      });
+    }
+    if (reduced) drawStars(0);
+  }
+  function drawStars(t) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (var i = 0; i < stars.length; i++) {
+      var st = stars[i];
+      var tw = reduced ? 1 : 0.55 + 0.45 * Math.sin(st.phase + t * 0.001 * st.speed);
+      ctx.globalAlpha = st.base * tw;
+      ctx.fillStyle = "#dbeafe";
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  sizeStars();
+  window.addEventListener("resize", sizeStars);
+  if (!reduced) {
+    (function loop(t) { drawStars(t || 0); requestAnimationFrame(loop); })(0);
+  }
+
+  /* ---------- settings panel ---------- */
+  var panelOpen = false;
+  function openPanel() {
+    el["goal-input"].value = state.goal;
+    el["date-input"].value = toKey(state.target);
+    el["panel-error"].style.display = "none";
+    el["panel-backdrop"].classList.add("open");
+    panelOpen = true;
+    setTimeout(function () { el["goal-input"].focus(); el["goal-input"].select(); }, 30);
+  }
+  function closePanel() {
+    el["panel-backdrop"].classList.remove("open");
+    panelOpen = false;
+  }
+  function savePanel() {
+    var goal = el["goal-input"].value.trim() || "올해 목표";
+    var target = parseKey(el["date-input"].value);
+    if (!target) {
+      el["panel-error"].textContent = "목표 날짜를 선택해 주세요.";
+      el["panel-error"].style.display = "block";
+      el["date-input"].focus();
+      return;
+    }
+    state.goal = goal.slice(0, 40);
+    state.target = target;
+    state.start = new Date();
+    persist();
+    render();
+    closePanel();
+    toast("저장했어요 · " + state.goal);
+  }
+  document.getElementById("save-btn").addEventListener("click", savePanel);
+  document.getElementById("cancel-btn").addEventListener("click", closePanel);
+  el["panel-backdrop"].addEventListener("click", function (e) {
+    if (e.target === el["panel-backdrop"]) closePanel();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var v = btn.getAttribute("data-preset");
+      var d;
+      if (v === "newyear") d = nextNewYear(new Date());
+      else { d = new Date(); d.setDate(d.getDate() + parseInt(v, 10)); }
+      el["date-input"].value = toKey(d);
+      el["panel-error"].style.display = "none";
+    });
+  });
+
+  /* ---------- flip / brightness / fullscreen ---------- */
+  var brightness = 1;
+  function setBrightness(next) {
+    brightness = Math.max(0.3, Math.min(1.3, Math.round(next * 10) / 10));
+    el.stage.style.filter = "brightness(" + brightness + ")";
+    toast("밝기 " + Math.round(brightness * 100) + "%");
+  }
+  function toggleFlip() {
+    el.stage.classList.toggle("flipped");
+    toast(el.stage.classList.contains("flipped") ? "좌우반전 켜짐" : "좌우반전 꺼짐");
+  }
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(function () {});
+    } else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(function () {
+        toast("이 화면에서는 전체화면을 쓸 수 없어요");
+      });
+    } else {
+      toast("이 화면에서는 전체화면을 쓸 수 없어요");
+    }
+  }
+
+  document.getElementById("btn-settings").addEventListener("click", openPanel);
+  document.getElementById("btn-fullscreen").addEventListener("click", toggleFullscreen);
+  document.getElementById("btn-flip").addEventListener("click", toggleFlip);
+  document.getElementById("btn-dim").addEventListener("click", function () { setBrightness(brightness - 0.1); });
+  document.getElementById("btn-bright").addEventListener("click", function () { setBrightness(brightness + 0.1); });
+  document.addEventListener("dblclick", function (e) {
+    if (!panelOpen && !e.target.closest("button, input, .panel")) openPanel();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var typing = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA");
+    if (panelOpen) {
+      if (e.key === "Escape") closePanel();
+      else if (e.key === "Enter") { e.preventDefault(); savePanel(); }
+      return;
+    }
+    if (typing) return;
+    if (e.key === "h" || e.key === "H") openPanel();
+    else if (e.key === "Enter") { e.preventDefault(); toggleFullscreen(); }
+    else if (e.key === "f" || e.key === "F") toggleFlip();
+    else if (e.key === "[") setBrightness(brightness - 0.1);
+    else if (e.key === "]") setBrightness(brightness + 0.1);
+  });
+
+  /* ---------- auto-hide controls when idle (clean wall projection) ---------- */
+  var idleTimer = null;
+  function wake() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () {
+      if (!panelOpen) document.body.classList.add("idle");
+    }, 4500);
+  }
+  ["mousemove", "touchstart", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, wake, { passive: true });
+  });
+  wake();
+})();
+</script>
+</body>
+</html>
