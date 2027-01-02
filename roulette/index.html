@@ -1334,5 +1334,29 @@
         resizeCanvas();
       })();
     </script>
-  </body>
+  <!-- WallToolsKR cross-links -->
+<style>
+  .wt-nav{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;
+    display:flex;gap:6px;align-items:center;white-space:nowrap;max-width:96vw;overflow-x:auto;
+    padding:6px 12px;border-radius:999px;font-size:12px;line-height:1.4;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    color:rgba(220,228,255,.75);background:rgba(8,12,34,.55);
+    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);
+    opacity:.55;transition:opacity .25s ease}
+  .wt-nav:hover,.wt-nav:focus-within{opacity:1}
+  .wt-nav a{color:rgba(220,228,255,.9);text-decoration:none}
+  .wt-nav a:hover{text-decoration:underline;color:#ffd23f}
+  .wt-nav .wt-cur{color:#ffd23f;font-weight:700}
+  :fullscreen .wt-nav{display:none}
+  body.idle .wt-nav{opacity:0;pointer-events:none}
+</style>
+<nav class="wt-nav" aria-label="다른 무료 도구">
+  <span>다른 무료 도구:</span>
+  <a href="../">카운트다운</a><span>·</span>
+  <a href="../dday/">D-day</a><span>·</span>
+  <span class="wt-cur">룰렛</span><span>·</span>
+  <a href="../timer/">타이머</a><span>·</span>
+  <a href="../tools/">전체 보기</a>
+</nav>
+</body>
 </html>
