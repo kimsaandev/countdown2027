@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>벽에 쏘는 생일 축하 화면 — WallToolsKR</title>
+<meta name="description" content="이름만 바꾸면 완성되는 생일 축하 폭죽 화면. 프로젝터로 벽에 쏘세요. 설치 없이 링크만, 무료입니다." />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    color: #f4f6ff;
+    background:
+      radial-gradient(1100px 700px at 50% -10%, #2a1b63 0%, transparent 60%),
+      radial-gradient(800px 600px at 85% 110%, #3d1440 0%, transparent 55%),
+      linear-gradient(180deg, #101d42 0%, #060914 70%);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; }
+  button { min-height: 44px; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #ffd43b; outline-offset: 3px; }
+
+  #wrap { position: fixed; inset: 0; transition: filter .25s ease; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #stage {
+    position: absolute; inset: 0; z-index: 1;
+    display: grid; place-items: center; text-align: center;
+    padding: clamp(70px, 12vh, 110px) 20px clamp(120px, 20vh, 170px);
+    pointer-events: none;
+    transition: transform .35s ease;
+  }
+  #stage.flipped { transform: scaleX(-1); }
+  .kicker {
+    letter-spacing: .38em; text-indent: .38em;
+    color: #ffd43b; font-weight: 800;
+    font-size: clamp(13px, 2.4vw, 22px);
+    text-shadow: 0 0 24px rgba(255,212,59,.65);
+  }
+  h1 {
+    margin: 14px 0 4px;
+    font-size: clamp(52px, 11vw, 148px);
+    line-height: 1.08; font-weight: 900; letter-spacing: -.03em;
+    text-shadow: 0 0 60px rgba(236,72,153,.55), 0 6px 34px rgba(0,0,0,.55);
+    word-break: keep-all;
+  }
+  h1 .amber { color: #ffd43b; }
+  .cake {
+    font-size: clamp(56px, 9vw, 116px); line-height: 1.15;
+    filter: drop-shadow(0 0 34px rgba(255,212,59,.55));
+    animation: bob 2.6s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  #msg {
+    margin-top: 6px;
+    font-size: clamp(20px, 3.8vw, 42px);
+    color: #e2e8f0; font-weight: 700; line-height: 1.4;
+    text-shadow: 0 2px 18px rgba(0,0,0,.6);
+    word-break: keep-all;
+  }
+
+  .controls {
+    position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%;
+    transform: translateX(-50%); z-index: 5;
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    width: min(720px, 96vw);
+  }
+  .controls button {
+    border: 1.5px solid rgba(255,255,255,.3); background: rgba(255,255,255,.07);
+    color: #eef1ff; padding: 10px 20px; border-radius: 999px;
+    font-size: 15.5px; font-weight: 700; backdrop-filter: blur(6px);
+    transition: background .15s, transform .1s;
+  }
+  .controls button:hover { background: rgba(255,255,255,.16); }
+  .controls button:active { transform: scale(.97); }
+  .controls button.primary {
+    background: linear-gradient(180deg, #ffd43b, #ffb020);
+    color: #2a1c00; border-color: transparent; font-weight: 900;
+    box-shadow: 0 10px 34px rgba(255,176,32,.4);
+  }
+
+  .quick {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)); z-index: 5;
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    width: min(680px, 94vw);
+  }
+  .quick input {
+    min-height: 48px; border-radius: 14px; padding: 12px 16px;
+    border: 1.5px solid rgba(255,255,255,.28); background: rgba(10,16,40,.55);
+    color: #fff; font-size: 16px; font-weight: 700; text-align: center;
+    backdrop-filter: blur(6px);
+  }
+  .quick input::placeholder { color: #8d9cc9; font-weight: 500; }
+  #nameIn { width: 170px; }
+  #textIn { width: min(400px, 86vw); }
+
+  .hint {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4;
+    margin: 0; text-align: center; white-space: nowrap;
+    color: #7283b4; font-size: 13px; line-height: 1.7; max-width: 96vw;
+    overflow-x: auto;
+  }
+  .hint kbd {
+    font-family: inherit; font-size: 11.5px; font-weight: 700; color: #c6cfee;
+    border: 1px solid rgba(255,255,255,.25); border-bottom-width: 2px; border-radius: 6px;
+    padding: 1px 7px; background: rgba(255,255,255,.06); white-space: nowrap;
+  }
+  .hint .brand { color: #ffd43b; font-weight: 800; }
+
+  /* settings overlay */
+  #overlay {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center; padding: 18px;
+    background: rgba(3,5,14,.72); backdrop-filter: blur(6px);
+  }
+  #overlay.open { display: flex; }
+  .panel {
+    width: min(520px, 94vw); max-height: 88dvh; overflow-y: auto;
+    background: linear-gradient(180deg, #16245c, #0b1330);
+    border: 1.5px solid rgba(255,212,59,.35); border-radius: 24px;
+    padding: 26px 26px 22px; box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 24px; font-weight: 800; }
+  .panel .sub { margin: 0 0 18px; color: #aebadd; font-size: 14.5px; line-height: 1.55; }
+  .panel h3 { margin: 20px 0 10px; font-size: 15px; color: #ffd43b; letter-spacing: .06em; }
+  .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+  .field label { font-weight: 700; font-size: 15px; }
+  .field input {
+    min-height: 48px; border-radius: 14px; padding: 12px 16px;
+    border: 1.5px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06);
+    color: #fff; font-size: 16px; font-weight: 700;
+  }
+  .field input::placeholder { color: #7e8cbd; font-weight: 500; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .row label { font-weight: 700; font-size: 15px; min-width: 64px; }
+  .row input[type="range"] { flex: 1; min-width: 140px; accent-color: #ffb020; min-height: 44px; }
+  #brightVal { font-variant-numeric: tabular-nums; font-weight: 700; color: #ffe9a8; min-width: 48px; text-align: right; }
+  .ghost {
+    border-radius: 999px; padding: 10px 22px; font-size: 15px; font-weight: 700;
+    border: 1.5px solid rgba(255,255,255,.28); background: rgba(255,255,255,.05); color: #e8ecff;
+  }
+  .ghost:hover { background: rgba(255,255,255,.13); }
+  .panel table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .panel td { padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,.09); color: #dbe2ff; }
+  .panel td:first-child { width: 128px; }
+  .panel kbd {
+    font-family: inherit; font-size: 12.5px; font-weight: 700; color: #ffe9a8;
+    border: 1px solid rgba(255,212,59,.45); border-bottom-width: 2px; border-radius: 6px;
+    padding: 2px 8px; background: rgba(255,212,59,.08); white-space: nowrap;
+  }
+  .hashnote {
+    margin-top: 18px; padding: 13px 15px; border-radius: 14px; font-size: 14px; line-height: 1.65;
+    background: rgba(255,212,59,.09); border: 1px solid rgba(255,212,59,.3); color: #ffeec0;
+    word-break: break-all;
+  }
+  .hashnote code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: #ffd43b; }
+  #btnClose {
+    width: 100%; margin-top: 20px; border: none; border-radius: 999px; padding: 13px;
+    font-size: 17px; font-weight: 800; color: #2a1c00;
+    background: linear-gradient(180deg, #ffd43b, #ffb020);
+  }
+
+  #toast {
+    position: fixed; left: 50%;
+    bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(16px); z-index: 50;
+    background: rgba(16,25,58,.95); border: 1.5px solid rgba(255,212,59,.55); color: #ffe9a8;
+    font-weight: 700; font-size: 16px; padding: 12px 24px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s;
+    box-shadow: 0 14px 40px rgba(0,0,0,.5); white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px) {
+    #stage { padding-top: 118px; padding-bottom: 168px; }
+    .controls button { padding: 9px 16px; font-size: 14.5px; }
+    #nameIn { width: 140px; }
+    .hint { font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cake { animation: none; }
+    #stage, #wrap, #toast { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <main id="stage">
+    <div>
+      <div class="kicker">HAPPY BIRTHDAY</div>
+      <h1 id="title">민준아,<br />생일 축하해!</h1>
+      <div class="cake" aria-hidden="true">🎂</div>
+      <div id="msg">오늘 하루, 주인공은 너야 ✨</div>
+    </div>
+  </main>
+</div>
+
+<div class="controls">
+  <button type="button" class="primary" id="btnBurst">🎆 폭죽 터뜨리기</button>
+  <button type="button" id="btnSettings">⚙ 설정</button>
+  <button type="button" id="btnFull">⛶ 전체화면</button>
+</div>
+
+<div class="quick">
+  <input id="nameIn" maxlength="12" placeholder="이름" aria-label="이름" autocomplete="off" />
+  <input id="textIn" maxlength="40" placeholder="축하 문구" aria-label="축하 문구" autocomplete="off" />
+</div>
+
+<p class="hint">
+  <kbd>Space</kbd> 폭죽 &nbsp;<kbd>H</kbd> 설정 &nbsp;<kbd>Enter</kbd> 전체화면
+  &nbsp;<kbd>F</kbd> 좌우 반전 &nbsp;<kbd>[</kbd> <kbd>]</kbd> 밝기<br />
+  <span class="brand">WallToolsKR</span> · 벽에 쏘는 무료 도구 · 화면을 눌러도 폭죽이 터져요
+</p>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+  <div class="panel">
+    <h2 id="panelTitle">설정</h2>
+    <p class="sub">이름과 문구를 바꾸면 바로 화면에 반영되고, 주소 뒤 해시에 저장돼요. 링크를 그대로 공유하면 같은 이름·문구로 열립니다.</p>
+
+    <h3>주인공</h3>
+    <div class="field">
+      <label for="nameSet">이름</label>
+      <input id="nameSet" maxlength="12" placeholder="예: 민준" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="textSet">축하 문구</label>
+      <input id="textSet" maxlength="40" placeholder="예: 오늘 하루, 주인공은 너야 ✨" autocomplete="off" />
+    </div>
+
+    <h3>화면</h3>
+    <div class="row">
+      <label for="brightRange">밝기</label>
+      <input id="brightRange" type="range" min="40" max="130" step="5" value="100" />
+      <span id="brightVal">100%</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>좌우 반전</label>
+      <button type="button" class="ghost" id="btnFlip">반전 켜기/끄기 (F)</button>
+      <button type="button" class="ghost" id="btnFull2">전체화면 (Enter)</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>폭죽</label>
+      <button type="button" class="ghost" id="btnBurst2">지금 터뜨리기 (Space)</button>
+    </div>
+
+    <h3>단축키</h3>
+    <table>
+      <tr><td><kbd>Space</kbd></td><td>폭죽 터뜨리기</td></tr>
+      <tr><td><kbd>H</kbd></td><td>설정 패널 열기 · 닫기</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>전체화면 켜기 · 끄기</td></tr>
+      <tr><td><kbd>F</kbd></td><td>좌우 반전 (거울·후면 투사용)</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>밝기 낮추기 · 높이기</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>설정 패널 닫기</td></tr>
+    </table>
+
+    <div class="hashnote">
+      설정은 주소 해시에 저장됩니다 — 지금 설정: <code id="hashExample">#n=민준&amp;b=100&amp;f=0</code><br />
+      <code>n</code> 이름 · <code>t</code> 문구 · <code>b</code> 밝기(%) · <code>f</code> 좌우 반전(1=켜짐).
+    </div>
+
+    <button type="button" id="btnClose">닫기</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var wrap = $("wrap"), stage = $("stage"), titleEl = $("title"), msgEl = $("msg"),
+      nameIn = $("nameIn"), textIn = $("textIn"),
+      nameSet = $("nameSet"), textSet = $("textSet"),
+      overlay = $("overlay"), toastEl = $("toast"),
+      brightRange = $("brightRange"), brightVal = $("brightVal"),
+      cv = $("cv"), ctx = cv.getContext("2d");
+
+  var DEFAULT_NAME = "민준";
+  var DEFAULT_TEXT = "오늘 하루, 주인공은 너야 ✨";
+
+  var name = DEFAULT_NAME;
+  var text = DEFAULT_TEXT;
+  var brightness = 100;
+  var flipped = false;
+  var toastTimer = null;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- hash settings: #n=민준&t=문구&b=100&f=0 ---------- */
+  function readHash() {
+    var h = location.hash.replace(/^#/, "");
+    if (!h) return;
+    if (h.indexOf("=") === -1 && h.indexOf("|") !== -1) {
+      // preview format: #이름|문구
+      var parts = h.split("|");
+      try {
+        if (parts[0]) name = decodeURIComponent(parts[0]).slice(0, 12);
+        if (parts[1]) text = decodeURIComponent(parts[1]).slice(0, 40);
+      } catch (e) { /* keep defaults */ }
+      return;
+    }
+    h.split("&").forEach(function (pair) {
+      var i = pair.indexOf("=");
+      if (i === -1) return;
+      var k = pair.slice(0, i), v = "";
+      try { v = decodeURIComponent(pair.slice(i + 1)); } catch (e) { v = pair.slice(i + 1); }
+      if (k === "n" && v) name = v.slice(0, 12);
+      else if (k === "t") text = v.slice(0, 40);
+      else if (k === "b") {
+        var b = parseInt(v, 10);
+        if (isFinite(b)) brightness = Math.min(130, Math.max(40, b));
+      } else if (k === "f") flipped = (v === "1" || v === "true");
+    });
+  }
+  function hashString() {
+    return "#n=" + encodeURIComponent(name) +
+      "&t=" + encodeURIComponent(text) +
+      "&b=" + brightness + "&f=" + (flipped ? 1 : 0);
+  }
+  function writeHash() {
+    var h = hashString();
+    var ex = $("hashExample");
+    if (ex) ex.textContent = h;
+    try { history.replaceState(null, "", h); }
+    catch (e) { location.hash = h; }
+  }
+
+  /* ---------- render ---------- */
+  function vocative(n) {
+    // 받침 있으면 "아", 없으면 "야" (한글 음절만 판정)
+    var last = n.charCodeAt(n.length - 1);
+    if (last >= 0xAC00 && last <= 0xD7A3) {
+      return n + ((last - 0xAC00) % 28 !== 0 ? "아" : "야");
+    }
+    return n;
+  }
+  function render() {
+    var shown = (name || "").trim() || "친구";
+    titleEl.textContent = "";
+    titleEl.appendChild(document.createTextNode(vocative(shown) + ","));
+    titleEl.appendChild(document.createElement("br"));
+    var span = document.createElement("span");
+    span.className = "amber";
+    span.textContent = "생일 축하해!";
+    titleEl.appendChild(span);
+    msgEl.textContent = text;
+    document.title = shown + " 생일 축하해! — 벽에 쏘는 생일 화면";
+    if (document.activeElement !== nameIn) nameIn.value = name;
+    if (document.activeElement !== textIn) textIn.value = text;
+    if (document.activeElement !== nameSet) nameSet.value = name;
+    if (document.activeElement !== textSet) textSet.value = text;
+  }
+  function applyScreen() {
+    wrap.style.filter = "brightness(" + brightness + "%)";
+    stage.classList.toggle("flipped", flipped);
+    brightRange.value = brightness;
+    brightVal.textContent = brightness + "%";
+  }
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  /* ---------- fireworks ---------- */
+  var W = 0, H = 0, parts = [], rockets = [];
+  var COLORS = ["#ffd43b", "#ec4899", "#06b6d4", "#a855f7", "#22c55e", "#f97316", "#ffffff"];
+  function size() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  size();
+  window.addEventListener("resize", size);
+
+  function launch(x) {
+    rockets.push({
+      x: (typeof x === "number") ? x : W * 0.12 + Math.random() * W * 0.76,
+      y: H + 6,
+      vy: -(H * 0.011 + Math.random() * 3),
+      target: H * 0.14 + Math.random() * H * 0.36,
+      c: COLORS[Math.floor(Math.random() * COLORS.length)]
+    });
+  }
+  function explode(r) {
+    var n = 90;
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 5.4;
+      parts.push({
+        x: r.x, y: r.y,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: 55 + Math.random() * 45, max: 100,
+        c: Math.random() < 0.18 ? "#ffffff" : r.c,
+        r: 1.4 + Math.random() * 2.2
+      });
+    }
+  }
+  function burst(n) {
+    for (var i = 0; i < n; i++) setTimeout(launch, i * 150);
+  }
+  function tick() {
+    ctx.fillStyle = "rgba(6,9,20,0.20)";
+    ctx.fillRect(0, 0, W, H);
+    rockets = rockets.filter(function (r) {
+      r.y += r.vy;
+      ctx.fillStyle = r.c;
+      ctx.beginPath(); ctx.arc(r.x, r.y, 3, 0, 7); ctx.fill();
+      if (r.y <= r.target) { explode(r); return false; }
+      return true;
+    });
+    parts = parts.filter(function (p) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.vx *= 0.985; p.life--;
+      ctx.globalAlpha = Math.max(p.life / 80, 0);
+      ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      return p.life > 0;
+    });
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- actions ---------- */
+  function setBrightness(b, showToast) {
+    brightness = Math.min(130, Math.max(40, Math.round(b)));
+    applyScreen(); writeHash();
+    if (showToast) toast("밝기 " + brightness + "%");
+  }
+  function toggleFlip() {
+    flipped = !flipped;
+    applyScreen(); writeHash();
+    toast(flipped ? "좌우 반전 켰어요 ⇄" : "좌우 반전 껐어요");
+  }
+  function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        var p = document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(function () { toast("전체화면을 켤 수 없어요"); });
+      } else {
+        toast("이 브라우저는 전체화면을 지원하지 않아요");
+      }
+    } catch (e) { toast("전체화면을 켤 수 없어요"); }
+  }
+  function toggleOverlay(force) {
+    var open = typeof force === "boolean" ? force : !overlay.classList.contains("open");
+    overlay.classList.toggle("open", open);
+    if (open) {
+      var panel = overlay.querySelector(".panel");
+      if (panel) panel.scrollTop = 0;
+      try { $("btnClose").focus({ preventScroll: true }); }
+      catch (e) { $("btnClose").focus(); }
+      if (panel) panel.scrollTop = 0;
+    }
+  }
+
+  /* ---------- events ---------- */
+  $("btnBurst").addEventListener("click", function () { burst(9); });
+  $("btnBurst2").addEventListener("click", function () { burst(9); });
+  $("btnSettings").addEventListener("click", function () { toggleOverlay(true); });
+  $("btnClose").addEventListener("click", function () { toggleOverlay(false); });
+  $("btnFull").addEventListener("click", toggleFullscreen);
+  $("btnFull2").addEventListener("click", toggleFullscreen);
+  $("btnFlip").addEventListener("click", toggleFlip);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) toggleOverlay(false); });
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (b) b.blur();
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (e.target === cv || e.target === stage || (stage.contains(e.target) && !overlay.classList.contains("open"))) {
+      launch(e.clientX);
+    }
+  });
+
+  function bindInput(el, set) {
+    el.addEventListener("input", function () {
+      set(el.value);
+      render(); writeHash();
+    });
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); el.blur(); burst(5); }
+      e.stopPropagation();
+    });
+  }
+  bindInput(nameIn, function (v) { name = v; });
+  bindInput(textIn, function (v) { text = v; });
+  bindInput(nameSet, function (v) { name = v; });
+  bindInput(textSet, function (v) { text = v; });
+
+  brightRange.addEventListener("input", function () {
+    setBrightness(parseInt(brightRange.value, 10), false);
+  });
+  brightRange.addEventListener("change", function () { toast("밝기 " + brightness + "%"); });
+
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (e.key === "Escape") { toggleOverlay(false); return; }
+    if (typing) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if (k === " ") { e.preventDefault(); if (!e.repeat) burst(5); }
+    else if (k === "h" || k === "H") { toggleOverlay(); }
+    else if (k === "Enter") { e.preventDefault(); toggleFullscreen(); }
+    else if (k === "f" || k === "F") { toggleFlip(); }
+    else if (k === "[") { setBrightness(brightness - 10, true); }
+    else if (k === "]") { setBrightness(brightness + 10, true); }
+  });
+
+  window.addEventListener("hashchange", function () {
+    readHash();
+    applyScreen(); render();
+  });
+
+  /* ---------- init ---------- */
+  readHash();
+  applyScreen();
+  render();
+  writeHash();
+  tick();
+  burst(reduced ? 3 : 7);
+  if (!reduced) {
+    setInterval(function () { if (!document.hidden) launch(); }, 2400);
+  }
+})();
+</script>
+<style>
+  .wt-nav{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;
+    display:flex;gap:6px;align-items:center;white-space:nowrap;max-width:96vw;overflow-x:auto;
+    padding:6px 12px;border-radius:999px;font-size:12px;line-height:1.4;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    color:rgba(220,228,255,.75);background:rgba(8,12,34,.55);
+    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);
+    opacity:.55;transition:opacity .25s ease}
+  .wt-nav:hover,.wt-nav:focus-within{opacity:1}
+  .wt-nav a{color:rgba(220,228,255,.9);text-decoration:none}
+  .wt-nav a:hover{text-decoration:underline;color:#ffd23f}
+  .wt-nav .wt-cur{color:#ffd23f;font-weight:700}
+  :fullscreen .wt-nav{display:none}
+  body.idle .wt-nav{opacity:0;pointer-events:none}
+</style>
+<nav class="wt-nav" aria-label="다른 무료 도구">
+  <span>다른 무료 도구:</span>
+  <a href="../">카운트다운</a><span>·</span>
+  <a href="../dday/">D-day</a><span>·</span>
+  <a href="../roulette/">룰렛</a><span>·</span>
+  <a href="../timer/">타이머</a><span>·</span>
+  <span class="wt-cur">생일</span><span>·</span>
+  <a href="../ladder/">사다리타기</a><span>·</span>
+  <a href="../tools/">전체 보기</a>
+</nav>
+</body>
+</html>
