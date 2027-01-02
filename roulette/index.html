@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="항목을 넣고 돌리는 무료 모임용 룰렛. 저녁 메뉴, 커피 내기, 벌칙, 순서 정하기까지 벽에 쏘고 다 같이 돌리세요." />
+    <link rel="icon" href="data:," />
+    <title>벽에 쏘는 모임용 룰렛 🎡 무료</title>
+    <style>
+      :root {
+        --bg: #070d21;
+        --bg-glow: #1b2c63;
+        --ink: #f4f7ff;
+        --muted: #a7b4d8;
+        --panel: rgba(255, 255, 255, 0.055);
+        --panel-line: rgba(255, 255, 255, 0.12);
+        --field: rgba(7, 13, 33, 0.55);
+        --accent: #ffb020;
+        --accent-2: #ff5d73;
+        --radius: 20px;
+        --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
+          "Noto Sans KR", "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: var(--font);
+        color: var(--ink);
+        background:
+          radial-gradient(1100px 700px at 50% -10%, var(--bg-glow) 0%, transparent 60%),
+          radial-gradient(800px 600px at 85% 110%, #14265c 0%, transparent 55%),
+          var(--bg);
+        min-height: 100dvh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        overflow-x: hidden;
+      }
+      /* faint starfield */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.5) 50%, transparent 51%),
+          radial-gradient(1px 1px at 78% 14%, rgba(255,255,255,.45) 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 88% 62%, rgba(255,255,255,.35) 50%, transparent 51%),
+          radial-gradient(1px 1px at 30% 78%, rgba(255,255,255,.4) 50%, transparent 51%),
+          radial-gradient(1px 1px at 55% 38%, rgba(255,255,255,.3) 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 5% 58%, rgba(255,255,255,.35) 50%, transparent 51%),
+          radial-gradient(1px 1px at 66% 86%, rgba(255,255,255,.4) 50%, transparent 51%),
+          radial-gradient(1px 1px at 42% 8%, rgba(255,255,255,.35) 50%, transparent 51%);
+      }
+      #app { position: relative; z-index: 1; transition: filter .15s ease; }
+      #app.flipped { transform: scaleX(-1); }
+
+      button, input { font-family: inherit; }
+      button { cursor: pointer; }
+      button:focus-visible, input:focus-visible {
+        outline: 3px solid rgba(255, 176, 32, .85);
+        outline-offset: 2px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 16px 20px 4px;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: clamp(22px, 3.4vw, 32px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+      .brand p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+      .head-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+      .tool-btn {
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--panel-line);
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tool-btn:hover { background: rgba(255,255,255,.11); }
+      .tool-btn[aria-pressed="true"] {
+        background: rgba(255, 176, 32, .18);
+        border-color: rgba(255, 176, 32, .55);
+        color: #ffd97a;
+      }
+
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 10px 20px 8px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 348px;
+        gap: 22px;
+        align-items: start;
+      }
+      body.panel-hidden main { grid-template-columns: minmax(0, 1fr); }
+      body.panel-hidden aside { display: none; }
+
+      .stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding-top: 6px;
+      }
+      .wheel-wrap {
+        position: relative;
+        width: min(92vw, 66dvh, 700px);
+        aspect-ratio: 1 / 1;
+      }
+      body.panel-hidden .wheel-wrap { width: min(94vw, 74dvh, 820px); }
+      #wheel {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: pointer;
+        filter: drop-shadow(0 24px 50px rgba(0, 0, 0, .55));
+      }
+      .pointer {
+        position: absolute;
+        top: -6px;
+        left: 50%;
+        transform: translateX(-50%);
+        transform-origin: 50% 0%;
+        width: 46px;
+        height: 58px;
+        z-index: 3;
+        pointer-events: none;
+        filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
+      }
+      .pointer::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, #ffd97a, var(--accent) 55%, #f08c00);
+        clip-path: polygon(50% 100%, 0 12%, 18% 0, 82% 0, 100% 12%);
+      }
+      .pointer::after {
+        content: "";
+        position: absolute;
+        top: 7px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #7a4a00;
+        box-shadow: inset 0 0 0 3px rgba(255,255,255,.35);
+      }
+      .hub {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 25%;
+        aspect-ratio: 1 / 1;
+        border-radius: 50%;
+        border: 5px solid rgba(255,255,255,.9);
+        background: radial-gradient(circle at 35% 30%, #2a3f7d, #101d42 72%);
+        color: #fff;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        box-shadow: 0 10px 26px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,176,32,.5);
+        transition: transform .12s ease;
+      }
+      .hub:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.045); }
+      .hub:active:not(:disabled) { transform: translate(-50%, -50%) scale(.97); }
+      .hub:disabled { opacity: .85; cursor: default; }
+      .hub .hub-main { font-size: clamp(17px, 3.2vw, 26px); font-weight: 800; letter-spacing: -0.01em; }
+      .hub .hub-sub { font-size: clamp(9px, 1.4vw, 11px); font-weight: 700; letter-spacing: .14em; color: var(--accent); }
+
+      .spin-btn {
+        min-height: 60px;
+        padding: 14px 54px;
+        border: none;
+        border-radius: 999px;
+        background: linear-gradient(135deg, var(--accent) 0%, #ff7a45 55%, var(--accent-2) 100%);
+        color: #2b1400;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        box-shadow: 0 14px 34px rgba(255, 122, 69, .35), inset 0 1px 0 rgba(255,255,255,.55);
+        transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+      }
+      .spin-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(255,122,69,.45), inset 0 1px 0 rgba(255,255,255,.55); }
+      .spin-btn:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+      .spin-btn:disabled { opacity: .55; cursor: default; }
+      .stage-hint { margin: -6px 0 0; color: var(--muted); font-size: 13.5px; text-align: center; }
+      .stage-hint kbd, .keys kbd {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 6px;
+        border: 1px solid var(--panel-line);
+        border-bottom-width: 2px;
+        background: rgba(255,255,255,.07);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      aside {
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: var(--radius);
+        padding: 18px;
+        backdrop-filter: blur(8px);
+      }
+      aside fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+      aside h2 { margin: 0 0 10px; font-size: 16px; font-weight: 800; }
+      aside h2:not(:first-child) { margin-top: 22px; }
+      .preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .preset-btn {
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--panel-line);
+        background: rgba(255,255,255,.05);
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .preset-btn:hover { background: rgba(255,255,255,.12); }
+      .preset-btn.active {
+        background: rgba(255,176,32,.18);
+        border-color: rgba(255,176,32,.55);
+        color: #ffd97a;
+      }
+
+      .item-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .item-row { display: flex; align-items: center; gap: 9px; }
+      .item-dot {
+        flex: 0 0 auto;
+        width: 16px; height: 16px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.75);
+      }
+      .item-row input[type="text"] {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 44px;
+        padding: 9px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--panel-line);
+        background: var(--field);
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .item-del {
+        flex: 0 0 auto;
+        width: 40px; height: 44px;
+        border-radius: 12px;
+        border: 1px solid var(--panel-line);
+        background: rgba(255,255,255,.04);
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1;
+      }
+      .item-del:hover:not(:disabled) { color: #ff8fa0; border-color: rgba(255,93,115,.5); }
+      .item-del:disabled { opacity: .35; cursor: default; }
+
+      .add-row { display: flex; gap: 8px; margin-top: 10px; }
+      .add-row input {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 44px;
+        padding: 9px 12px;
+        border-radius: 12px;
+        border: 1px dashed rgba(255,255,255,.28);
+        background: transparent;
+        color: var(--ink);
+        font-size: 16px;
+      }
+      .add-row input::placeholder { color: #7d8db8; }
+      .add-btn {
+        flex: 0 0 auto;
+        min-height: 44px;
+        padding: 9px 18px;
+        border-radius: 12px;
+        border: none;
+        background: var(--accent);
+        color: #2b1400;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .add-btn:hover { background: #ffc14d; }
+      .list-tools { display: flex; gap: 8px; margin-top: 10px; }
+      .ghost-btn {
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--panel-line);
+        background: transparent;
+        color: var(--muted);
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .ghost-btn:hover { color: var(--ink); background: rgba(255,255,255,.07); }
+      .count-note { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 0;
+        border-top: 1px solid rgba(255,255,255,.07);
+      }
+      .toggle-row .t-label { font-size: 14.5px; font-weight: 600; }
+      .toggle-row .t-desc { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+      .switch {
+        flex: 0 0 auto;
+        position: relative;
+        width: 52px; height: 32px;
+        border-radius: 999px;
+        border: 1px solid var(--panel-line);
+        background: rgba(255,255,255,.1);
+        transition: background .15s ease;
+        padding: 0;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 3px; left: 3px;
+        width: 24px; height: 24px;
+        border-radius: 50%;
+        background: #dbe4ff;
+        transition: transform .15s ease, background .15s ease;
+      }
+      .switch[aria-checked="true"] { background: rgba(255,176,32,.75); }
+      .switch[aria-checked="true"]::after { transform: translateX(20px); background: #fff7e0; }
+
+      .bright-row { display: flex; align-items: center; gap: 10px; padding: 10px 0 2px; border-top: 1px solid rgba(255,255,255,.07); }
+      .bright-row label { font-size: 14.5px; font-weight: 600; flex: 0 0 auto; }
+      .bright-row input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); height: 32px; }
+      .bright-val { flex: 0 0 auto; min-width: 44px; text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+      .history { display: flex; flex-wrap: wrap; gap: 7px; }
+      .history .chip {
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(255,176,32,.14);
+        border: 1px solid rgba(255,176,32,.35);
+        color: #ffd97a;
+        font-size: 13.5px;
+        font-weight: 700;
+      }
+      .history .chip b { color: #fff; margin-right: 5px; font-size: 12px; }
+      .history-empty { color: var(--muted); font-size: 13.5px; margin: 0; }
+
+      .keys { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; }
+      .hash-note { margin: 14px 0 0; color: #7d8db8; font-size: 12.5px; line-height: 1.55; }
+
+      footer {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 14px 20px 26px;
+        color: #66779f;
+        font-size: 12.5px;
+        text-align: center;
+      }
+
+      /* winner modal */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(4, 8, 20, .62);
+        backdrop-filter: blur(3px);
+      }
+      .overlay.open { display: flex; }
+      .winner-card {
+        width: min(92vw, 460px);
+        text-align: center;
+        background: linear-gradient(180deg, #1a2a5e, #101d42);
+        border: 1px solid rgba(255,176,32,.45);
+        border-radius: 28px;
+        padding: 34px 26px 26px;
+        box-shadow: 0 30px 80px rgba(0,0,0,.6);
+        animation: pop .38s cubic-bezier(.2, 1.6, .4, 1);
+      }
+      @keyframes pop {
+        from { transform: scale(.72) translateY(26px); opacity: 0; }
+        to { transform: scale(1) translateY(0); opacity: 1; }
+      }
+      .overlay.flipped .winner-card {
+        transform: scaleX(-1);
+        animation-name: pop-flip;
+      }
+      @keyframes pop-flip {
+        from { transform: scaleX(-1) scale(.72) translateY(26px); opacity: 0; }
+        to { transform: scaleX(-1) scale(1) translateY(0); opacity: 1; }
+      }
+      .winner-emoji { font-size: 52px; line-height: 1; }
+      .winner-label { margin: 10px 0 4px; color: var(--accent); font-weight: 800; letter-spacing: .12em; font-size: 14px; }
+      .winner-name {
+        margin: 0;
+        font-size: clamp(40px, 10vw, 60px);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1.12;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+      .winner-note { margin: 10px 0 0; color: var(--muted); font-size: 14px; min-height: 1.2em; }
+      .winner-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; }
+      .winner-actions .primary {
+        min-height: 54px;
+        border: none;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--accent), #ff7a45 60%, var(--accent-2));
+        color: #2b1400;
+        font-size: 17px;
+        font-weight: 800;
+      }
+      .winner-actions .secondary {
+        min-height: 48px;
+        border-radius: 16px;
+        border: 1px solid var(--panel-line);
+        background: rgba(255,255,255,.06);
+        color: var(--ink);
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .winner-actions .secondary:hover { background: rgba(255,255,255,.12); }
+      .winner-actions .close-link {
+        min-height: 40px;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      #confetti {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        pointer-events: none;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(26px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(16px);
+        z-index: 70;
+        padding: 11px 20px;
+        border-radius: 999px;
+        background: rgba(16, 29, 66, .94);
+        border: 1px solid var(--panel-line);
+        color: var(--ink);
+        font-size: 14.5px;
+        font-weight: 700;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .2s ease, transform .2s ease;
+        white-space: nowrap;
+        max-width: 92vw;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .toast.flipped { transform: translateX(-50%) translateY(16px) scaleX(-1); }
+      .toast.flipped.show { transform: translateX(-50%) translateY(0) scaleX(-1); }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+      }
+
+      @media (max-width: 920px) {
+        main { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 6px 16px 4px; }
+        header { padding: 14px 16px 2px; }
+        .wheel-wrap { width: min(94vw, 58dvh, 560px); }
+        body.panel-hidden .wheel-wrap { width: min(94vw, 68dvh, 620px); }
+        .spin-btn { width: min(92vw, 420px); padding: 14px 20px; }
+        .keys { grid-template-columns: 1fr; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .winner-card { animation: none; }
+        .hub, .spin-btn, .toast { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div class="brand">
+          <h1>🎡 벽에 쏘는 모임용 룰렛</h1>
+          <p>항목을 넣고 돌리세요. 메뉴·내기·벌칙·순서까지.</p>
+        </div>
+        <div class="head-tools">
+          <button type="button" class="tool-btn" id="btnPanel" aria-pressed="true" title="설정 열기/닫기 (H)">⚙️ 설정</button>
+          <button type="button" class="tool-btn" id="btnFlip" aria-pressed="false" title="좌우 반전 (F)">⇋ 좌우 반전</button>
+          <button type="button" class="tool-btn" id="btnFull" title="전체화면 (Enter)">⛶ 전체화면</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="stage" aria-label="룰렛">
+          <div class="wheel-wrap" id="wheelWrap">
+            <canvas id="wheel" aria-label="룰렛 휠. 눌러서 돌릴 수 있어요."></canvas>
+            <div class="pointer" id="pointer" aria-hidden="true"></div>
+            <button type="button" class="hub" id="hubBtn" aria-label="룰렛 돌리기">
+              <span class="hub-main" id="hubMain">돌리기</span>
+              <span class="hub-sub">SPACE</span>
+            </button>
+          </div>
+          <button type="button" class="spin-btn" id="spinBtn">🎡 돌리기</button>
+          <p class="stage-hint"><kbd>Space</kbd> 돌리기 · <kbd>H</kbd> 설정 · <kbd>Enter</kbd> 전체화면 · <kbd>F</kbd> 반전 · <kbd>[</kbd><kbd>]</kbd> 밝기</p>
+        </section>
+
+        <aside id="panel" aria-label="룰렛 설정">
+          <fieldset id="panelFieldset">
+            <h2>프리셋</h2>
+            <div class="preset-row" id="presetRow"></div>
+
+            <h2>항목</h2>
+            <ul class="item-list" id="itemList"></ul>
+            <div class="add-row">
+              <input type="text" id="addInput" maxlength="20" placeholder="새 항목 입력" aria-label="새 항목 입력" enterkeyhint="done" />
+              <button type="button" class="add-btn" id="addBtn">추가</button>
+            </div>
+            <div class="list-tools">
+              <button type="button" class="ghost-btn" id="shuffleBtn">🔀 순서 섞기</button>
+              <button type="button" class="ghost-btn" id="clearHistoryBtn">당첨 기록 지우기</button>
+            </div>
+            <p class="count-note" id="countNote"></p>
+
+            <h2>옵션</h2>
+            <div class="toggle-row">
+              <span class="t-label">효과음<span class="t-desc">돌아갈 때 따다닥 소리가 나요</span></span>
+              <button type="button" class="switch" id="soundSwitch" role="switch" aria-checked="true" aria-label="효과음"></button>
+            </div>
+            <div class="toggle-row">
+              <span class="t-label">당첨 항목 자동 제거<span class="t-desc">순서 정하기에 좋아요</span></span>
+              <button type="button" class="switch" id="removeSwitch" role="switch" aria-checked="false" aria-label="당첨 항목 자동 제거"></button>
+            </div>
+            <div class="bright-row">
+              <label for="brightRange">밝기</label>
+              <input type="range" id="brightRange" min="50" max="150" step="5" value="100" aria-label="밝기" />
+              <span class="bright-val" id="brightVal">100%</span>
+            </div>
+
+            <h2>최근 당첨</h2>
+            <div class="history" id="historyBox">
+              <p class="history-empty">아직 없어요. 한 번 돌려보세요!</p>
+            </div>
+
+            <h2>단축키</h2>
+            <ul class="keys">
+              <li><kbd>Space</kbd> 돌리기</li>
+              <li><kbd>H</kbd> 설정 열기/닫기</li>
+              <li><kbd>Enter</kbd> 전체화면</li>
+              <li><kbd>F</kbd> 좌우 반전</li>
+              <li><kbd>[</kbd> <kbd>]</kbd> 밝기 조절</li>
+            </ul>
+            <p class="hash-note">항목과 설정은 주소 뒤 <b>#</b>에 저장돼요. 이 주소를 그대로 열면 같은 룰렛이 복원됩니다.</p>
+          </fieldset>
+        </aside>
+      </main>
+
+      <footer>벽에 쏘는 무료 도구 · WallToolsKR</footer>
+    </div>
+
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="winnerName">
+      <div class="winner-card">
+        <div class="winner-emoji" aria-hidden="true">🎉</div>
+        <p class="winner-label">당첨!</p>
+        <p class="winner-name" id="winnerName"></p>
+        <p class="winner-note" id="winnerNote"></p>
+        <div class="winner-actions">
+          <button type="button" class="primary" id="againBtn">🎡 다시 돌리기</button>
+          <button type="button" class="secondary" id="removeAgainBtn">당첨 항목 빼고 다시 돌리기</button>
+          <button type="button" class="close-link" id="closeWinnerBtn">닫기</button>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="sr-only" aria-live="polite" id="liveRegion"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var PALETTE = [
+          "#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c",
+          "#38d9a9", "#4dabf7", "#9775fa", "#f783ac",
+          "#ff8787", "#fab005", "#94d82d", "#3bc9db"
+        ];
+        var PRESETS = [
+          { name: "🍗 저녁 메뉴", items: ["치킨", "피자", "족발", "떡볶이", "초밥", "햄버거"] },
+          { name: "☕ 커피 내기", items: ["내가 쏜다", "얻어먹기", "반반 나누기", "디저트까지", "다음에 내가", "패스"] },
+          { name: "😈 벌칙", items: ["노래 한 곡", "춤추기", "애교 3종", "성대모사", "다음 모임 쏘기", "웃긴 포즈 사진"] },
+          { name: "🔢 순서 정하기", items: ["1번", "2번", "3번", "4번", "5번", "6번"] }
+        ];
+        var MIN_ITEMS = 2, MAX_ITEMS = 24, MAX_LEN = 20;
+        var TAU = Math.PI * 2;
+        var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        var state = {
+          items: PRESETS[0].items.slice(),
+          sound: true,
+          autoRemove: false,
+          brightness: 1,
+          flipped: false,
+          rotation: -Math.PI / 2 - (TAU / 6) / 2,
+          spinning: false,
+          history: [],
+          lastWinnerIndex: -1,
+          lastWinnerRemoved: false
+        };
+
+        var $ = function (id) { return document.getElementById(id); };
+        var app = $("app"), wheelWrap = $("wheelWrap"), canvas = $("wheel"),
+            ctx = canvas.getContext("2d"), pointer = $("pointer"),
+            hubBtn = $("hubBtn"), hubMain = $("hubMain"), spinBtn = $("spinBtn"),
+            panelFieldset = $("panelFieldset"), presetRow = $("presetRow"),
+            itemList = $("itemList"), addInput = $("addInput"), countNote = $("countNote"),
+            soundSwitch = $("soundSwitch"), removeSwitch = $("removeSwitch"),
+            brightRange = $("brightRange"), brightVal = $("brightVal"),
+            historyBox = $("historyBox"), overlay = $("overlay"),
+            winnerName = $("winnerName"), winnerNote = $("winnerNote"),
+            removeAgainBtn = $("removeAgainBtn"), toastEl = $("toast"),
+            liveRegion = $("liveRegion");
+
+        /* ---------- URL hash settings ---------- */
+        var lastSavedHash = "";
+        function decodeItem(s) {
+          try {
+            var out = decodeURIComponent(s);
+            if (/%[0-9A-Fa-f]{2}/.test(out)) out = decodeURIComponent(out);
+            return out.trim().slice(0, MAX_LEN);
+          } catch (e) { return ""; }
+        }
+        function loadFromHash() {
+          try {
+            var raw = window.location.hash.replace(/^#/, "");
+            if (!raw) return;
+            var params = {};
+            raw.split("&").forEach(function (pair) {
+              var eq = pair.indexOf("=");
+              if (eq > 0) params[pair.slice(0, eq)] = pair.slice(eq + 1);
+            });
+            if (params.i) {
+              var items = params.i.split(",").map(decodeItem)
+                .filter(Boolean).slice(0, MAX_ITEMS);
+              if (items.length >= MIN_ITEMS) state.items = items;
+            }
+            if ("s" in params) state.sound = params.s !== "0";
+            if ("r" in params) state.autoRemove = params.r === "1";
+            if ("f" in params) state.flipped = params.f === "1";
+            var b = parseInt(params.b, 10);
+            if (!isNaN(b)) state.brightness = Math.min(1.5, Math.max(0.5, b / 100));
+          } catch (e) { /* hash is optional */ }
+        }
+        function saveHash() {
+          var hash =
+            "i=" + state.items.map(encodeURIComponent).join(",") +
+            "&s=" + (state.sound ? "1" : "0") +
+            "&r=" + (state.autoRemove ? "1" : "0") +
+            "&b=" + Math.round(state.brightness * 100) +
+            "&f=" + (state.flipped ? "1" : "0");
+          lastSavedHash = hash;
+          try {
+            history.replaceState(null, "", "#" + hash);
+          } catch (e) {
+            /* sandboxed frames may refuse replaceState; hash assignment is same-document */
+            try {
+              if (window.location.hash.replace(/^#/, "") !== hash) {
+                window.location.hash = hash;
+              }
+            } catch (e2) { /* settings still work in-page */ }
+          }
+        }
+
+        /* ---------- toast ---------- */
+        var toastTimer = null;
+        function toast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+        }
+
+        /* ---------- audio ---------- */
+        var audioCtx = null;
+        function ensureAudio() {
+          if (!state.sound) return null;
+          try {
+            if (!audioCtx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              audioCtx = new AC();
+            }
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            return audioCtx;
+          } catch (e) { return null; }
+        }
+        var lastTickAt = 0;
+        function tickSound() {
+          var now = performance.now();
+          if (now - lastTickAt < 34) return;
+          lastTickAt = now;
+          var ac = ensureAudio();
+          if (!ac) return;
+          var t = ac.currentTime;
+          var osc = ac.createOscillator(), gain = ac.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(1150 + Math.random() * 250, t);
+          osc.frequency.exponentialRampToValueAtTime(520, t + 0.035);
+          gain.gain.setValueAtTime(0.055, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(t); osc.stop(t + 0.05);
+        }
+        function fanfare() {
+          var ac = ensureAudio();
+          if (!ac) return;
+          var notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach(function (freq, i) {
+            var t = ac.currentTime + i * 0.11;
+            var osc = ac.createOscillator(), gain = ac.createGain();
+            osc.type = "triangle";
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+            osc.connect(gain).connect(ac.destination);
+            osc.start(t); osc.stop(t + 0.45);
+          });
+        }
+
+        /* ---------- wheel drawing ---------- */
+        var canvasSize = 0;
+        function resizeCanvas() {
+          var size = wheelWrap.clientWidth;
+          if (!size || size === canvasSize) { drawWheel(); return; }
+          canvasSize = size;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(size * dpr);
+          canvas.height = Math.round(size * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawWheel();
+        }
+        function textColorFor(hex) {
+          var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+          var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          return lum > 0.62 ? "#332200" : "#ffffff";
+        }
+        function drawWheel() {
+          var size = canvasSize || wheelWrap.clientWidth;
+          if (!size) return;
+          var c = size / 2, R = size / 2 - 4;
+          var n = state.items.length, seg = TAU / n;
+          ctx.clearRect(0, 0, size, size);
+
+          /* outer rim */
+          ctx.beginPath();
+          ctx.arc(c, c, R, 0, TAU);
+          ctx.fillStyle = "#101d42";
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(255,176,32,.65)";
+          ctx.stroke();
+
+          /* carnival bulbs */
+          var bulbs = 28, phase = Math.floor(performance.now() / 550) % 2;
+          for (var bI = 0; bI < bulbs; bI++) {
+            var ba = (bI / bulbs) * TAU;
+            var bx = c + Math.cos(ba) * (R - size * 0.028);
+            var by = c + Math.sin(ba) * (R - size * 0.028);
+            var lit = (bI % 2 === phase);
+            ctx.beginPath();
+            ctx.arc(bx, by, Math.max(3, size * 0.011), 0, TAU);
+            ctx.fillStyle = lit ? "#ffd43b" : "rgba(255,212,59,.28)";
+            if (lit && !reducedMotion) {
+              ctx.shadowColor = "rgba(255,212,59,.9)";
+              ctx.shadowBlur = 12;
+            } else {
+              ctx.shadowBlur = 0;
+            }
+            ctx.fill();
+          }
+          ctx.shadowBlur = 0;
+
+          /* segments */
+          var segR = R - size * 0.058;
+          for (var i = 0; i < n; i++) {
+            var start = state.rotation + i * seg;
+            var end = start + seg;
+            ctx.beginPath();
+            ctx.moveTo(c, c);
+            ctx.arc(c, c, segR, start, end);
+            ctx.closePath();
+            ctx.fillStyle = PALETTE[i % PALETTE.length];
+            ctx.fill();
+            ctx.lineWidth = Math.max(2, size * 0.006);
+            ctx.strokeStyle = "#101d42";
+            ctx.stroke();
+          }
+
+          /* labels */
+          var arcAtText = seg * segR * 0.72;
+          var fontSize = Math.max(12, Math.min(size * 0.062, arcAtText * 0.52, 42));
+          ctx.textBaseline = "middle";
+          for (var j = 0; j < n; j++) {
+            var mid = state.rotation + (j + 0.5) * seg;
+            var label = state.items[j] || "";
+            var fs = fontSize;
+            ctx.font = "800 " + fs + "px " + getComputedStyle(document.body).fontFamily;
+            var maxW = segR * 0.6;
+            var w = ctx.measureText(label).width;
+            if (w > maxW) {
+              fs = Math.max(10, fs * (maxW / w));
+              ctx.font = "800 " + fs + "px " + getComputedStyle(document.body).fontFamily;
+            }
+            ctx.save();
+            ctx.translate(c, c);
+            ctx.rotate(mid);
+            ctx.textAlign = "right";
+            var col = textColorFor(PALETTE[j % PALETTE.length]);
+            ctx.fillStyle = col;
+            if (col === "#ffffff") {
+              ctx.shadowColor = "rgba(0,0,0,.35)";
+              ctx.shadowBlur = 3;
+              ctx.shadowOffsetY = 1;
+            }
+            ctx.fillText(label, segR * 0.905, 0);
+            ctx.restore();
+          }
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          /* inner ring around hub */
+          ctx.beginPath();
+          ctx.arc(c, c, size * 0.145, 0, TAU);
+          ctx.fillStyle = "#101d42";
+          ctx.fill();
+        }
+        /* idle bulb blink */
+        if (!reducedMotion) {
+          setInterval(function () {
+            if (!state.spinning && !document.hidden) drawWheel();
+          }, 550);
+        }
+        if (window.ResizeObserver) {
+          new ResizeObserver(resizeCanvas).observe(wheelWrap);
+        }
+        window.addEventListener("resize", resizeCanvas);
+
+        /* ---------- items UI ---------- */
+        function renderPresets() {
+          presetRow.innerHTML = "";
+          PRESETS.forEach(function (preset) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "preset-btn" +
+              (JSON.stringify(preset.items) === JSON.stringify(state.items) ? " active" : "");
+            btn.textContent = preset.name;
+            btn.addEventListener("click", function () {
+              if (state.spinning) return;
+              state.items = preset.items.slice();
+              state.rotation = -Math.PI / 2 - (TAU / state.items.length) / 2;
+              renderAll();
+              toast(preset.name.replace(/^\S+\s/, "") + " 프리셋을 불러왔어요");
+            });
+            presetRow.appendChild(btn);
+          });
+        }
+        function renderItems(focusIndex) {
+          itemList.innerHTML = "";
+          state.items.forEach(function (item, idx) {
+            var li = document.createElement("li");
+            li.className = "item-row";
+
+            var dot = document.createElement("span");
+            dot.className = "item-dot";
+            dot.style.background = PALETTE[idx % PALETTE.length];
+            dot.setAttribute("aria-hidden", "true");
+
+            var input = document.createElement("input");
+            input.type = "text";
+            input.value = item;
+            input.maxLength = MAX_LEN;
+            input.setAttribute("aria-label", (idx + 1) + "번째 항목");
+            input.addEventListener("input", function () {
+              state.items[idx] = input.value;
+              drawWheel();
+              saveHash();
+            });
+            input.addEventListener("blur", function () {
+              if (!input.value.trim()) {
+                state.items[idx] = "항목 " + (idx + 1);
+                input.value = state.items[idx];
+                drawWheel();
+                saveHash();
+              }
+            });
+            input.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addItem("", idx + 1);
+              }
+            });
+
+            var del = document.createElement("button");
+            del.type = "button";
+            del.className = "item-del";
+            del.textContent = "✕";
+            del.setAttribute("aria-label", item + " 삭제");
+            del.disabled = state.items.length <= MIN_ITEMS;
+            del.addEventListener("click", function () {
+              if (state.items.length <= MIN_ITEMS) {
+                toast("최소 2개는 있어야 해요");
+                return;
+              }
+              state.items.splice(idx, 1);
+              renderAll();
+            });
+
+            li.appendChild(dot);
+            li.appendChild(input);
+            li.appendChild(del);
+            itemList.appendChild(li);
+          });
+          countNote.textContent = "항목 " + state.items.length + "개 · 최소 2개, 최대 " + MAX_ITEMS + "개까지 넣을 수 있어요.";
+          if (typeof focusIndex === "number") {
+            var inputs = itemList.querySelectorAll("input");
+            if (inputs[focusIndex]) {
+              inputs[focusIndex].focus();
+              inputs[focusIndex].select();
+            }
+          }
+        }
+        function addItem(text, atIndex) {
+          if (state.spinning) return;
+          if (state.items.length >= MAX_ITEMS) {
+            toast("항목은 최대 " + MAX_ITEMS + "개까지예요");
+            return;
+          }
+          var value = (text || "").trim().slice(0, MAX_LEN);
+          var insertAt = typeof atIndex === "number" ? atIndex : state.items.length;
+          state.items.splice(insertAt, 0, value || "새 항목");
+          renderAll(insertAt);
+          if (!value) {
+            var inputs = itemList.querySelectorAll("input");
+            if (inputs[insertAt]) inputs[insertAt].select();
+          }
+        }
+        function renderHistory() {
+          historyBox.innerHTML = "";
+          if (!state.history.length) {
+            var p = document.createElement("p");
+            p.className = "history-empty";
+            p.textContent = "아직 없어요. 한 번 돌려보세요!";
+            historyBox.appendChild(p);
+            return;
+          }
+          state.history.forEach(function (name, i) {
+            var chip = document.createElement("span");
+            chip.className = "chip";
+            var b = document.createElement("b");
+            b.textContent = (i + 1) + "번째";
+            chip.appendChild(b);
+            chip.appendChild(document.createTextNode(name));
+            historyBox.appendChild(chip);
+          });
+        }
+        function renderAll(focusIndex) {
+          renderPresets();
+          renderItems(focusIndex);
+          renderHistory();
+          drawWheel();
+          saveHash();
+        }
+
+        $("addBtn").addEventListener("click", function () {
+          var v = addInput.value;
+          addInput.value = "";
+          addItem(v);
+          addInput.focus();
+        });
+        addInput.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            $("addBtn").click();
+          }
+        });
+        $("shuffleBtn").addEventListener("click", function () {
+          if (state.spinning) return;
+          for (var i = state.items.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = state.items[i]; state.items[i] = state.items[j]; state.items[j] = tmp;
+          }
+          renderAll();
+          toast("순서를 섞었어요 🔀");
+        });
+        $("clearHistoryBtn").addEventListener("click", function () {
+          state.history = [];
+          renderHistory();
+        });
+
+        /* ---------- options ---------- */
+        function applyOptions() {
+          soundSwitch.setAttribute("aria-checked", String(state.sound));
+          removeSwitch.setAttribute("aria-checked", String(state.autoRemove));
+          brightRange.value = String(Math.round(state.brightness * 100));
+          brightVal.textContent = Math.round(state.brightness * 100) + "%";
+          app.style.filter = "brightness(" + state.brightness + ")";
+          app.classList.toggle("flipped", state.flipped);
+          overlay.style.filter = "brightness(" + state.brightness + ")";
+          overlay.classList.toggle("flipped", state.flipped);
+          toastEl.style.filter = "brightness(" + state.brightness + ")";
+          toastEl.classList.toggle("flipped", state.flipped);
+          $("btnFlip").setAttribute("aria-pressed", String(state.flipped));
+        }
+        soundSwitch.addEventListener("click", function () {
+          state.sound = !state.sound;
+          applyOptions(); saveHash();
+          if (state.sound) { ensureAudio(); tickSound(); }
+          toast(state.sound ? "효과음 켰어요 🔊" : "효과음 껐어요 🔇");
+        });
+        removeSwitch.addEventListener("click", function () {
+          state.autoRemove = !state.autoRemove;
+          applyOptions(); saveHash();
+          toast(state.autoRemove ? "당첨 항목은 자동으로 빠져요" : "당첨 항목 자동 제거를 껐어요");
+        });
+        brightRange.addEventListener("input", function () {
+          state.brightness = parseInt(brightRange.value, 10) / 100;
+          applyOptions(); saveHash();
+        });
+        function setBrightness(delta) {
+          var next = Math.min(1.5, Math.max(0.5, Math.round((state.brightness + delta) * 10) / 10));
+          if (next === state.brightness) {
+            toast(delta > 0 ? "가장 밝아요 ☀️" : "가장 어두워요 🌙");
+            return;
+          }
+          state.brightness = next;
+          applyOptions(); saveHash();
+          toast("밝기 " + Math.round(next * 100) + "%");
+        }
+        function toggleFlip() {
+          state.flipped = !state.flipped;
+          applyOptions(); saveHash();
+          toast(state.flipped ? "좌우 반전 켰어요 ⇋" : "좌우 반전 껐어요");
+        }
+        function togglePanel() {
+          var hidden = document.body.classList.toggle("panel-hidden");
+          $("btnPanel").setAttribute("aria-pressed", String(!hidden));
+          requestAnimationFrame(resizeCanvas);
+          toast(hidden ? "설정을 숨겼어요 (H로 다시 열기)" : "설정을 열었어요");
+        }
+        function toggleFullscreen() {
+          try {
+            if (document.fullscreenElement) {
+              document.exitFullscreen();
+            } else if (document.documentElement.requestFullscreen) {
+              var p = document.documentElement.requestFullscreen();
+              if (p && p.catch) p.catch(function () { toast("이 화면에서는 전체화면을 쓸 수 없어요"); });
+            } else {
+              toast("이 화면에서는 전체화면을 쓸 수 없어요");
+            }
+          } catch (e) {
+            toast("이 화면에서는 전체화면을 쓸 수 없어요");
+          }
+        }
+        $("btnPanel").addEventListener("click", togglePanel);
+        $("btnFlip").addEventListener("click", toggleFlip);
+        $("btnFull").addEventListener("click", toggleFullscreen);
+
+        /* ---------- confetti ---------- */
+        var confettiCanvas = $("confetti"), cctx = confettiCanvas.getContext("2d");
+        var particles = [], confettiRunning = false;
+        function sizeConfetti() {
+          confettiCanvas.width = window.innerWidth;
+          confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", sizeConfetti);
+        sizeConfetti();
+        function confettiBurst() {
+          if (reducedMotion) return;
+          var W = confettiCanvas.width, H = confettiCanvas.height;
+          var colors = PALETTE.concat(["#ffd43b", "#ffffff"]);
+          function spawn(x, y, vx, vy, count) {
+            for (var i = 0; i < count; i++) {
+              particles.push({
+                x: x, y: y,
+                vx: vx + (Math.random() - 0.5) * 7,
+                vy: vy + (Math.random() - 0.5) * 6,
+                w: 6 + Math.random() * 7,
+                h: 8 + Math.random() * 9,
+                rot: Math.random() * TAU,
+                vr: (Math.random() - 0.5) * 0.3,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                circle: Math.random() < 0.3,
+                life: 1,
+                decay: 0.0035 + Math.random() * 0.003
+              });
+            }
+          }
+          spawn(W / 2, H * 0.32, 0, -7, 90);
+          spawn(W * 0.06, H * 0.95, 6.5, -13, 55);
+          spawn(W * 0.94, H * 0.95, -6.5, -13, 55);
+          if (!confettiRunning) {
+            confettiRunning = true;
+            requestAnimationFrame(confettiStep);
+          }
+        }
+        function confettiStep() {
+          var W = confettiCanvas.width, H = confettiCanvas.height;
+          cctx.clearRect(0, 0, W, H);
+          particles = particles.filter(function (p) { return p.life > 0 && p.y < H + 40; });
+          particles.forEach(function (p) {
+            p.vy += 0.22;
+            p.vx *= 0.992;
+            p.vy *= 0.995;
+            p.x += p.vx + Math.sin(p.rot * 2) * 0.8;
+            p.y += p.vy;
+            p.rot += p.vr;
+            p.life -= p.decay;
+            cctx.save();
+            cctx.translate(p.x, p.y);
+            cctx.rotate(p.rot);
+            cctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
+            cctx.fillStyle = p.color;
+            if (p.circle) {
+              cctx.beginPath();
+              cctx.arc(0, 0, p.w / 2, 0, TAU);
+              cctx.fill();
+            } else {
+              cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.sin(p.rot * 1.7)) + 1.5);
+            }
+            cctx.restore();
+          });
+          if (particles.length) {
+            requestAnimationFrame(confettiStep);
+          } else {
+            confettiRunning = false;
+            cctx.clearRect(0, 0, W, H);
+          }
+        }
+
+        /* ---------- spin ---------- */
+        function pointerIndex(rot) {
+          var seg = TAU / state.items.length;
+          var a = (-Math.PI / 2 - rot) % TAU;
+          if (a < 0) a += TAU;
+          return Math.floor(a / seg) % state.items.length;
+        }
+        function flickPointer() {
+          if (reducedMotion || !pointer.animate) return;
+          pointer.animate([
+            { transform: "translateX(-50%) rotate(16deg)" },
+            { transform: "translateX(-50%) rotate(0deg)" }
+          ], { duration: 130, easing: "ease-out" });
+        }
+        function setSpinningUI(on) {
+          spinBtn.disabled = on;
+          hubBtn.disabled = on;
+          panelFieldset.disabled = on;
+          hubMain.textContent = on ? "돌아가는 중" : "돌리기";
+          spinBtn.textContent = on ? "돌아가는 중…" : "🎡 돌리기";
+        }
+        function spin() {
+          if (state.spinning || overlay.classList.contains("open")) return;
+          if (state.items.length < MIN_ITEMS) {
+            toast("항목이 최소 2개는 있어야 해요");
+            return;
+          }
+          ensureAudio();
+          state.spinning = true;
+          setSpinningUI(true);
+
+          var n = state.items.length, seg = TAU / n;
+          var winnerIndex = Math.floor(Math.random() * n);
+          var offset = (Math.random() * 2 - 1) * seg * 0.32;
+          var targetBase = -Math.PI / 2 - (winnerIndex + 0.5) * seg - offset;
+          var delta = (targetBase - state.rotation) % TAU;
+          if (delta < 0) delta += TAU;
+          var turns = 5 + Math.floor(Math.random() * 3); /* 5~7 turns */
+          var totalDelta = delta + turns * TAU;
+          var startRot = state.rotation;
+          var duration = reducedMotion ? 1600 : 5800;
+          var startTime = performance.now();
+          var lastIdx = pointerIndex(startRot);
+
+          function frame(now) {
+            var t = Math.min(1, (now - startTime) / duration);
+            var eased = 1 - Math.pow(1 - t, 4); /* easeOutQuart: long ticking tail */
+            state.rotation = startRot + totalDelta * eased;
+            drawWheel();
+            var idx = pointerIndex(state.rotation);
+            if (idx !== lastIdx) {
+              lastIdx = idx;
+              tickSound();
+              flickPointer();
+            }
+            if (t < 1) {
+              requestAnimationFrame(frame);
+            } else {
+              state.rotation = ((state.rotation % TAU) + TAU) % TAU;
+              drawWheel();
+              state.spinning = false;
+              setSpinningUI(false);
+              announceWinner(pointerIndex(state.rotation));
+            }
+          }
+          requestAnimationFrame(frame);
+        }
+        function announceWinner(index) {
+          var name = state.items[index];
+          state.lastWinnerIndex = index;
+          state.lastWinnerRemoved = false;
+          state.history.push(name);
+          if (state.history.length > 24) state.history.shift();
+          renderHistory();
+          liveRegion.textContent = "당첨: " + name;
+
+          var note = "";
+          if (state.autoRemove && state.items.length > MIN_ITEMS) {
+            state.items.splice(index, 1);
+            state.lastWinnerRemoved = true;
+            note = "목록에서 빠졌어요 · 남은 항목 " + state.items.length + "개";
+            renderPresets();
+            renderItems();
+            drawWheel();
+            saveHash();
+          }
+          winnerName.textContent = name;
+          winnerNote.textContent = note;
+          removeAgainBtn.style.display =
+            (!state.lastWinnerRemoved && state.items.length > MIN_ITEMS) ? "" : "none";
+          overlay.classList.add("open");
+          fanfare();
+          confettiBurst();
+          setTimeout(function () { $("againBtn").focus(); }, 60);
+        }
+        function closeWinner() {
+          overlay.classList.remove("open");
+        }
+        $("againBtn").addEventListener("click", function () {
+          closeWinner();
+          setTimeout(spin, 160);
+        });
+        removeAgainBtn.addEventListener("click", function () {
+          if (!state.lastWinnerRemoved && state.items.length > MIN_ITEMS &&
+              state.lastWinnerIndex >= 0 && state.lastWinnerIndex < state.items.length) {
+            state.items.splice(state.lastWinnerIndex, 1);
+            renderAll();
+          }
+          closeWinner();
+          setTimeout(spin, 160);
+        });
+        $("closeWinnerBtn").addEventListener("click", closeWinner);
+        overlay.addEventListener("click", function (e) {
+          if (e.target === overlay) closeWinner();
+        });
+
+        spinBtn.addEventListener("click", spin);
+        hubBtn.addEventListener("click", spin);
+        canvas.addEventListener("click", spin);
+
+        /* ---------- keyboard ---------- */
+        document.addEventListener("keydown", function (e) {
+          var target = e.target;
+          var typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+          if (e.key === "Escape") {
+            if (overlay.classList.contains("open")) closeWinner();
+            else if (typing) target.blur();
+            return;
+          }
+          if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+
+          if (overlay.classList.contains("open")) {
+            if (e.code === "Space" || e.key === "Enter") {
+              e.preventDefault();
+              closeWinner();
+              setTimeout(spin, 160);
+            }
+            return;
+          }
+          if (e.code === "Space") {
+            e.preventDefault();
+            spin();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            toggleFullscreen();
+          } else if (e.key === "h" || e.key === "H") {
+            togglePanel();
+          } else if (e.key === "f" || e.key === "F") {
+            toggleFlip();
+          } else if (e.key === "[") {
+            setBrightness(-0.1);
+          } else if (e.key === "]") {
+            setBrightness(0.1);
+          }
+        });
+
+        window.addEventListener("hashchange", function () {
+          if (state.spinning) return;
+          if (window.location.hash.replace(/^#/, "") === lastSavedHash) return;
+          loadFromHash();
+          applyOptions();
+          renderAll();
+        });
+
+        /* ---------- init ---------- */
+        loadFromHash();
+        state.rotation = -Math.PI / 2 - (TAU / state.items.length) / 2;
+        applyOptions();
+        renderAll();
+        resizeCanvas();
+      })();
+    </script>
+  </body>
+</html>

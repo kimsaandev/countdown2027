@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>벽에 쏘는 집중 타이머</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    color: #f4f6ff;
+    background:
+      radial-gradient(1100px 700px at 50% -10%, #1b2c63 0%, transparent 60%),
+      radial-gradient(800px 600px at 85% 110%, #14224e 0%, transparent 55%),
+      linear-gradient(180deg, #101d42 0%, #060914 70%);
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; }
+  button { min-height: 44px; cursor: pointer; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid #ffd43b; outline-offset: 3px;
+  }
+
+  /* stars */
+  #stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star { position: absolute; border-radius: 50%; background: #dbe6ff; animation: twinkle 4s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .15; } to { opacity: .8; } }
+
+  #flash {
+    position: fixed; inset: 0; z-index: 40; pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, rgba(255,212,59,.85), rgba(255,176,32,.35) 55%, transparent 80%);
+    opacity: 0;
+  }
+  #flash.go { animation: flashgo 1.6s ease-in-out 3; }
+  @keyframes flashgo { 0%,100% { opacity: 0; } 50% { opacity: 1; } }
+
+  #stage {
+    position: relative; z-index: 1;
+    min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: clamp(14px, 3vh, 34px) 16px calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    transition: filter .25s ease, transform .35s ease;
+  }
+  #stage.flipped { transform: scaleX(-1); }
+
+  header { text-align: center; }
+  h1 {
+    margin: 0; font-size: clamp(26px, 5.2vw, 46px); font-weight: 800; letter-spacing: -.02em; line-height: 1.15;
+  }
+  h1 .amber { color: #ffd43b; }
+  .subtitle { margin: 8px 0 0; color: #aebadd; font-size: clamp(14px, 2.6vw, 19px); line-height: 1.5; }
+  .subtitle b { color: #e8ecff; font-weight: 700; }
+
+  /* ring + digits */
+  #ringWrap {
+    position: relative;
+    width: min(82vw, 47dvh, 540px);
+    aspect-ratio: 1;
+    margin-top: clamp(10px, 2.5vh, 26px);
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    border-radius: 50%;
+  }
+  #ringWrap svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); }
+  .ring-track { fill: none; stroke: rgba(255,255,255,.09); stroke-width: 13; }
+  .ring-prog {
+    fill: none; stroke: url(#amberGrad); stroke-width: 13; stroke-linecap: round;
+    filter: drop-shadow(0 0 14px rgba(255,176,32,.55));
+    transition: stroke-dashoffset .12s linear;
+  }
+  .ring-face {
+    position: absolute; inset: 7%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: none;
+  }
+  #modeLabel {
+    font-size: clamp(14px, 3vw, 20px); font-weight: 700; color: #ffd43b;
+    letter-spacing: .14em; margin-bottom: .1em;
+  }
+  #digits {
+    font-size: clamp(64px, 17vw, 148px);
+    font-weight: 800; line-height: 1; letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 42px rgba(255,176,32,.35), 0 6px 30px rgba(0,0,0,.5);
+  }
+  #digits.long { font-size: clamp(48px, 13vw, 112px); }
+  #status { margin-top: .35em; font-size: clamp(16px, 3.4vw, 23px); color: #c6cfee; font-weight: 600; }
+  #status.done { color: #ffd43b; }
+  #ringHint { margin-top: .5em; font-size: 13px; color: #7e8cbd; }
+
+  /* progress bar */
+  #barWrap { width: min(640px, 92vw); margin-top: clamp(12px, 2.5vh, 24px); }
+  #barTrack { height: 12px; border-radius: 999px; background: rgba(255,255,255,.10); overflow: hidden; }
+  #barFill {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #ffb020, #ffd43b);
+    box-shadow: 0 0 16px rgba(255,176,32,.6);
+    transition: width .12s linear;
+  }
+  #barMeta {
+    display: flex; justify-content: space-between; margin-top: 7px;
+    font-size: 13px; color: #8d9cc9; font-variant-numeric: tabular-nums;
+  }
+
+  /* presets + custom */
+  .presets {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: stretch;
+    margin-top: clamp(12px, 2.2vh, 22px); width: min(720px, 94vw);
+  }
+  .preset {
+    border: 1.5px solid rgba(255,212,59,.45); background: rgba(255,212,59,.07); color: #ffe9a8;
+    border-radius: 999px; padding: 10px 22px; font-size: 17px; font-weight: 700;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  .preset:hover { background: rgba(255,212,59,.18); }
+  .preset:active { transform: scale(.97); }
+  .preset.active { background: linear-gradient(180deg, #ffd43b, #ffb020); color: #2a1c00; border-color: transparent; }
+  .custom { display: flex; gap: 8px; align-items: center; }
+  .custom input {
+    width: 92px; min-height: 44px; border-radius: 999px; padding: 10px 14px;
+    border: 1.5px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06);
+    color: #fff; font-size: 17px; font-weight: 700; text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .custom input::placeholder { color: #7e8cbd; font-weight: 500; }
+  .custom .unit { color: #aebadd; font-size: 15px; font-weight: 600; }
+  .custom button {
+    border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: 15px;
+    border: 1.5px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #eef1ff;
+  }
+  .custom button:hover { background: rgba(255,255,255,.16); }
+
+  /* main controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 14px; }
+  #btnToggle {
+    border: none; border-radius: 999px; padding: 14px 46px;
+    font-size: 21px; font-weight: 800; color: #2a1c00;
+    background: linear-gradient(180deg, #ffd43b, #ffb020);
+    box-shadow: 0 10px 34px rgba(255,176,32,.4);
+    transition: transform .1s, box-shadow .15s;
+  }
+  #btnToggle:hover { box-shadow: 0 12px 42px rgba(255,176,32,.55); }
+  #btnToggle:active { transform: scale(.97); }
+  .ghost {
+    border-radius: 999px; padding: 14px 28px; font-size: 17px; font-weight: 700;
+    border: 1.5px solid rgba(255,255,255,.28); background: rgba(255,255,255,.05); color: #e8ecff;
+  }
+  .ghost:hover { background: rgba(255,255,255,.13); }
+  .ghost:active { transform: scale(.97); }
+
+  .hint {
+    margin-top: auto; padding-top: 22px; text-align: center;
+    color: #7283b4; font-size: 13.5px; line-height: 1.9; max-width: 760px;
+  }
+  .hint kbd {
+    font-family: inherit; font-size: 12px; font-weight: 700; color: #c6cfee;
+    border: 1px solid rgba(255,255,255,.25); border-bottom-width: 2px; border-radius: 6px;
+    padding: 1px 7px; background: rgba(255,255,255,.06); white-space: nowrap;
+  }
+  .hint .brand { color: #ffd43b; font-weight: 800; letter-spacing: .02em; }
+
+  /* settings overlay */
+  #overlay {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center; padding: 18px;
+    background: rgba(3,5,14,.72); backdrop-filter: blur(6px);
+  }
+  #overlay.open { display: flex; }
+  .panel {
+    width: min(520px, 94vw); max-height: 88dvh; overflow-y: auto;
+    background: linear-gradient(180deg, #16245c, #0b1330);
+    border: 1.5px solid rgba(255,212,59,.35); border-radius: 24px;
+    padding: 26px 26px 22px; box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 24px; font-weight: 800; }
+  .panel .sub { margin: 0 0 18px; color: #aebadd; font-size: 14.5px; line-height: 1.55; }
+  .panel h3 { margin: 20px 0 10px; font-size: 15px; color: #ffd43b; letter-spacing: .06em; }
+  .panel .presets { margin-top: 0; width: auto; justify-content: flex-start; }
+  .panel .preset { font-size: 15px; padding: 8px 18px; }
+  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .row label { font-weight: 700; font-size: 15px; min-width: 64px; }
+  .row input[type="range"] { flex: 1; min-width: 140px; accent-color: #ffb020; min-height: 44px; }
+  #brightVal { font-variant-numeric: tabular-nums; font-weight: 700; color: #ffe9a8; min-width: 48px; text-align: right; }
+  .panel table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .panel td { padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,.09); color: #dbe2ff; }
+  .panel td:first-child { width: 128px; }
+  .panel kbd {
+    font-family: inherit; font-size: 12.5px; font-weight: 700; color: #ffe9a8;
+    border: 1px solid rgba(255,212,59,.45); border-bottom-width: 2px; border-radius: 6px;
+    padding: 2px 8px; background: rgba(255,212,59,.08); white-space: nowrap;
+  }
+  .hashnote {
+    margin-top: 18px; padding: 13px 15px; border-radius: 14px; font-size: 14px; line-height: 1.65;
+    background: rgba(255,212,59,.09); border: 1px solid rgba(255,212,59,.3); color: #ffeec0;
+    word-break: break-all;
+  }
+  .hashnote code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: #ffd43b; }
+  #btnClose {
+    width: 100%; margin-top: 20px; border: none; border-radius: 999px; padding: 13px;
+    font-size: 17px; font-weight: 800; color: #2a1c00;
+    background: linear-gradient(180deg, #ffd43b, #ffb020);
+  }
+
+  #toast {
+    position: fixed; left: 50%; bottom: calc(84px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    transform: translateX(-50%) translateY(16px); z-index: 50;
+    background: rgba(16,25,58,.95); border: 1.5px solid rgba(255,212,59,.55); color: #ffe9a8;
+    font-weight: 700; font-size: 16px; padding: 12px 24px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s;
+    box-shadow: 0 14px 40px rgba(0,0,0,.5); white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px) {
+    #ringWrap { width: min(78vw, 40dvh, 540px); }
+    .preset { padding: 9px 18px; font-size: 15.5px; }
+    .custom input { width: 78px; font-size: 15.5px; }
+    #btnToggle { padding: 12px 38px; font-size: 19px; }
+    .ghost { padding: 12px 22px; font-size: 15.5px; }
+    .hint { padding-top: 14px; }
+  }
+  @media (max-height: 640px) {
+    #ringWrap { width: min(82vw, 44dvh, 540px); }
+    .subtitle { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .star { animation: none; }
+    #flash.go { animation-duration: 1.6s; animation-iteration-count: 1; }
+    #stage, .ring-prog, #barFill { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stars" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
+
+<main id="stage">
+  <header>
+    <h1>벽에 쏘는 <span class="amber">집중 타이머</span></h1>
+    <p class="subtitle"><b>공부·업무 뽀모도로</b>, 멀리서도 크게 보여요.<br />설치 없이 링크만.</p>
+  </header>
+
+  <div id="ringWrap" role="button" tabindex="0" aria-label="타이머 링 — 눌러서 시작 또는 일시정지">
+    <svg viewBox="0 0 400 400" aria-hidden="true">
+      <defs>
+        <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffd43b" />
+          <stop offset="100%" stop-color="#ffb020" />
+        </linearGradient>
+      </defs>
+      <circle class="ring-track" cx="200" cy="200" r="182" />
+      <circle class="ring-prog" id="ringProg" cx="200" cy="200" r="182" />
+    </svg>
+    <div class="ring-face">
+      <div id="modeLabel">25분 집중</div>
+      <div id="digits" aria-live="off">25:00</div>
+      <div id="status">준비됐어요</div>
+      <div id="ringHint">링을 누르면 시작 · 일시정지</div>
+    </div>
+  </div>
+
+  <div id="barWrap" aria-hidden="true">
+    <div id="barTrack"><div id="barFill"></div></div>
+    <div id="barMeta"><span id="barLeft">남은 시간 25:00</span><span id="barPct">100%</span></div>
+  </div>
+
+  <div class="presets" role="group" aria-label="시간 프리셋">
+    <button type="button" class="preset" data-min="25" data-mode="focus">25분 집중</button>
+    <button type="button" class="preset" data-min="50" data-mode="focus">50분 집중</button>
+    <button type="button" class="preset" data-min="10" data-mode="break">10분 휴식</button>
+    <span class="custom">
+      <input id="customMin" type="number" inputmode="numeric" min="1" max="600" placeholder="직접" aria-label="직접 입력 분" />
+      <span class="unit">분</span>
+      <button type="button" id="btnCustom">적용</button>
+    </span>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="btnToggle">▶ 시작</button>
+    <button type="button" class="ghost" id="btnReset">↺ 리셋</button>
+    <button type="button" class="ghost" id="btnSettings">⚙ 설정</button>
+    <button type="button" class="ghost" id="btnFull">⛶ 전체화면</button>
+  </div>
+
+  <p class="hint">
+    <kbd>Space</kbd> 시작·일시정지 &nbsp;<kbd>R</kbd> 리셋 &nbsp;<kbd>H</kbd> 설정 &nbsp;<kbd>Enter</kbd> 전체화면
+    &nbsp;<kbd>F</kbd> 좌우 반전 &nbsp;<kbd>[</kbd> <kbd>]</kbd> 밝기<br />
+    <span class="brand">WallToolsKR</span> · 벽에 쏘는 무료 도구
+  </p>
+</main>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+  <div class="panel">
+    <h2 id="panelTitle">설정</h2>
+    <p class="sub">프로젝터로 벽에 쏠 때 편하게 맞추세요. 고른 값은 주소 뒤 해시에 저장돼서, 링크를 그대로 공유하면 같은 설정으로 열립니다.</p>
+
+    <h3>시간 프리셋</h3>
+    <div class="presets" role="group" aria-label="설정 시간 프리셋">
+      <button type="button" class="preset" data-min="25" data-mode="focus">25분 집중</button>
+      <button type="button" class="preset" data-min="50" data-mode="focus">50분 집중</button>
+      <button type="button" class="preset" data-min="10" data-mode="break">10분 휴식</button>
+    </div>
+
+    <h3>화면</h3>
+    <div class="row">
+      <label for="brightRange">밝기</label>
+      <input id="brightRange" type="range" min="40" max="130" step="5" value="100" />
+      <span id="brightVal">100%</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>좌우 반전</label>
+      <button type="button" class="ghost" id="btnFlip" style="padding:10px 22px;font-size:15px">반전 켜기/끄기 (F)</button>
+      <button type="button" class="ghost" id="btnFull2" style="padding:10px 22px;font-size:15px">전체화면 (Enter)</button>
+    </div>
+
+    <h3>단축키</h3>
+    <table>
+      <tr><td><kbd>Space</kbd></td><td>시작 · 일시정지</td></tr>
+      <tr><td><kbd>R</kbd></td><td>리셋</td></tr>
+      <tr><td><kbd>H</kbd></td><td>설정 패널 열기 · 닫기</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>전체화면 켜기 · 끄기</td></tr>
+      <tr><td><kbd>F</kbd></td><td>좌우 반전 (거울·후면 투사용)</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>밝기 낮추기 · 높이기</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>설정 패널 닫기</td></tr>
+    </table>
+
+    <div class="hashnote">
+      설정은 주소 해시에 저장됩니다 — 지금 설정: <code id="hashExample">#m=25&amp;b=100&amp;f=0</code><br />
+      <code>m</code> 시간(분) · <code>b</code> 밝기(%) · <code>f</code> 좌우 반전(1=켜짐). 링크를 복사해 공유하면 받는 사람도 같은 설정으로 열어요.
+    </div>
+
+    <button type="button" id="btnClose">닫기</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage"), digitsEl = $("digits"), statusEl = $("status"),
+      modeLabel = $("modeLabel"), ringProg = $("ringProg"), barFill = $("barFill"),
+      barLeft = $("barLeft"), barPct = $("barPct"), btnToggle = $("btnToggle"),
+      overlay = $("overlay"), toastEl = $("toast"), flashEl = $("flash"),
+      brightRange = $("brightRange"), brightVal = $("brightVal"),
+      customMin = $("customMin");
+
+  /* ---------- stars ---------- */
+  var starsBox = $("stars"), starFrag = document.createDocumentFragment();
+  for (var i = 0; i < 110; i++) {
+    var s = document.createElement("span");
+    var size = (Math.random() * 2 + 1).toFixed(1);
+    s.className = "star";
+    s.style.left = (Math.random() * 100) + "%";
+    s.style.top = (Math.random() * 100) + "%";
+    s.style.width = size + "px";
+    s.style.height = size + "px";
+    s.style.animationDelay = (Math.random() * 4).toFixed(2) + "s";
+    s.style.animationDuration = (3 + Math.random() * 4).toFixed(2) + "s";
+    starFrag.appendChild(s);
+  }
+  starsBox.appendChild(starFrag);
+
+  /* ---------- state ---------- */
+  var CIRC = 2 * Math.PI * 182;
+  ringProg.style.strokeDasharray = CIRC;
+  ringProg.style.strokeDashoffset = "0";
+
+  var minutes = 25;          // configured length
+  var mode = "focus";        // focus | break
+  var brightness = 100;      // %
+  var flipped = false;
+  var state = "ready";       // ready | running | paused | done
+  var totalMs = minutes * 60000;
+  var remainingMs = totalMs;
+  var endAt = 0;             // timestamp-based deadline
+  var rafId = null;
+  var audioCtx = null;
+  var toastTimer = null;
+
+  /* ---------- hash settings: #m=25&b=100&f=0 ---------- */
+  function readHash() {
+    var h = location.hash.replace(/^#/, "");
+    if (!h) return;
+    h.split("&").forEach(function (pair) {
+      var kv = pair.split("=");
+      var k = kv[0], v = decodeURIComponent(kv[1] || "");
+      if (k === "m") {
+        var m = parseInt(v, 10);
+        if (isFinite(m) && m >= 1 && m <= 600) {
+          minutes = m;
+          mode = (m === 10) ? "break" : "focus";
+        }
+      } else if (k === "b") {
+        var b = parseInt(v, 10);
+        if (isFinite(b)) brightness = Math.min(130, Math.max(40, b));
+      } else if (k === "f") {
+        flipped = (v === "1" || v === "true");
+      }
+    });
+  }
+  function writeHash() {
+    var h = "#m=" + minutes + "&b=" + brightness + "&f=" + (flipped ? 1 : 0);
+    var ex = $("hashExample");
+    if (ex) ex.textContent = h;
+    try { history.replaceState(null, "", h); }
+    catch (e) { location.hash = h; }
+  }
+
+  /* ---------- formatting ---------- */
+  function fmt(ms) {
+    var sec = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var mm = (h > 0 ? String(m).padStart(2, "0") : String(m).padStart(2, "0"));
+    var ss = String(s).padStart(2, "0");
+    return h > 0 ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    var text = fmt(remainingMs);
+    digitsEl.textContent = text;
+    digitsEl.classList.toggle("long", text.length > 5);
+    var frac = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
+    ringProg.style.strokeDashoffset = String(CIRC * (1 - frac));
+    barFill.style.width = (frac * 100) + "%";
+    barLeft.textContent = "남은 시간 " + text;
+    barPct.textContent = Math.round(frac * 100) + "%";
+    modeLabel.textContent = minutes + "분 " + (mode === "break" ? "휴식" : "집중");
+
+    if (state === "ready") {
+      statusEl.textContent = "준비됐어요";
+      btnToggle.textContent = "▶ 시작";
+    } else if (state === "running") {
+      statusEl.textContent = mode === "break" ? "휴식 중…" : "집중 중…";
+      btnToggle.textContent = "⏸ 일시정지";
+    } else if (state === "paused") {
+      statusEl.textContent = "일시정지 중";
+      btnToggle.textContent = "▶ 계속하기";
+    } else if (state === "done") {
+      statusEl.textContent = "완료! 수고했어요";
+      btnToggle.textContent = "▶ 다시 시작";
+    }
+    statusEl.classList.toggle("done", state === "done");
+    document.title = (state === "running" || state === "paused" ? text + " · " : "") + "벽에 쏘는 집중 타이머";
+
+    document.querySelectorAll(".preset").forEach(function (btn) {
+      var on = parseInt(btn.dataset.min, 10) === minutes && btn.dataset.mode === mode;
+      btn.classList.toggle("active", on);
+    });
+  }
+
+  function applyScreen() {
+    stage.style.filter = "brightness(" + brightness + "%)";
+    stage.classList.toggle("flipped", flipped);
+    brightRange.value = brightness;
+    brightVal.textContent = brightness + "%";
+  }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  /* ---------- timer core (timestamp-based) ---------- */
+  function tick() {
+    if (state !== "running") return;
+    remainingMs = endAt - Date.now();
+    if (remainingMs <= 0) {
+      remainingMs = 0;
+      finish();
+      return;
+    }
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) { /* alarm is best-effort */ }
+  }
+
+  function beep(when, freq, dur) {
+    if (!audioCtx) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(0.5, when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(when);
+    osc.stop(when + dur + 0.05);
+  }
+
+  function alarm() {
+    ensureAudio();
+    if (audioCtx) {
+      var t = audioCtx.currentTime + 0.05;
+      for (var r = 0; r < 3; r++) {
+        beep(t + r * 0.85, 880, 0.32);
+        beep(t + r * 0.85 + 0.38, 1174.66, 0.36);
+      }
+    }
+    flashEl.classList.remove("go");
+    void flashEl.offsetWidth; // restart animation
+    flashEl.classList.add("go");
+    if (navigator.vibrate) { try { navigator.vibrate([220, 120, 220, 120, 420]); } catch (e) {} }
+  }
+
+  function finish() {
+    state = "done";
+    cancelAnimationFrame(rafId);
+    render();
+    alarm();
+    toast("완료! 수고했어요 🎉");
+  }
+
+  function start() {
+    ensureAudio();
+    if (state === "done" || remainingMs <= 0) remainingMs = totalMs;
+    endAt = Date.now() + remainingMs;
+    state = "running";
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+    render();
+  }
+  function pause() {
+    remainingMs = Math.max(0, endAt - Date.now());
+    state = "paused";
+    cancelAnimationFrame(rafId);
+    render();
+  }
+  function toggle() {
+    if (state === "running") pause(); else start();
+  }
+  function reset(showToast) {
+    cancelAnimationFrame(rafId);
+    totalMs = minutes * 60000;
+    remainingMs = totalMs;
+    state = "ready";
+    flashEl.classList.remove("go");
+    render();
+    if (showToast) toast("리셋했어요 ↺");
+  }
+  function setMinutes(m, newMode) {
+    minutes = Math.min(600, Math.max(1, Math.round(m)));
+    mode = newMode || "focus";
+    writeHash();
+    reset(false);
+    toast(minutes + "분 " + (mode === "break" ? "휴식" : "집중") + "으로 맞췄어요");
+  }
+
+  /* ---------- brightness / flip / fullscreen ---------- */
+  function setBrightness(b, showToast) {
+    brightness = Math.min(130, Math.max(40, Math.round(b)));
+    applyScreen();
+    writeHash();
+    if (showToast) toast("밝기 " + brightness + "%");
+  }
+  function toggleFlip() {
+    flipped = !flipped;
+    applyScreen();
+    writeHash();
+    toast(flipped ? "좌우 반전 켰어요 ⇄" : "좌우 반전 껐어요");
+  }
+  function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        var p = document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(function () { toast("전체화면을 켤 수 없어요"); });
+      } else {
+        toast("이 브라우저는 전체화면을 지원하지 않아요");
+      }
+    } catch (e) { toast("전체화면을 켤 수 없어요"); }
+  }
+
+  /* ---------- settings overlay ---------- */
+  function toggleOverlay(force) {
+    var open = typeof force === "boolean" ? force : !overlay.classList.contains("open");
+    overlay.classList.toggle("open", open);
+    if (open) {
+      var panel = overlay.querySelector(".panel");
+      if (panel) panel.scrollTop = 0;
+      try { $("btnClose").focus({ preventScroll: true }); }
+      catch (e) { $("btnClose").focus(); }
+      if (panel) panel.scrollTop = 0;
+    }
+  }
+
+  /* ---------- events ---------- */
+  btnToggle.addEventListener("click", toggle);
+  $("btnReset").addEventListener("click", function () { reset(true); });
+  $("btnSettings").addEventListener("click", function () { toggleOverlay(true); });
+  $("btnClose").addEventListener("click", function () { toggleOverlay(false); });
+  $("btnFull").addEventListener("click", toggleFullscreen);
+  $("btnFull2").addEventListener("click", toggleFullscreen);
+  $("btnFlip").addEventListener("click", toggleFlip);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) toggleOverlay(false); });
+
+  var ringWrap = $("ringWrap");
+  ringWrap.addEventListener("click", toggle);
+  ringWrap.addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); toggle(); }
+  });
+  // Keep Space/Enter as global shortcuts: don't leave clicked buttons focused,
+  // or the browser would re-activate them on top of the shortcut.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (b) b.blur();
+  });
+
+  document.querySelectorAll(".preset").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setMinutes(parseInt(btn.dataset.min, 10), btn.dataset.mode);
+    });
+  });
+
+  function applyCustom() {
+    var v = parseInt(customMin.value, 10);
+    if (!isFinite(v) || v < 1) { toast("1분 이상 입력해 주세요"); customMin.focus(); return; }
+    if (v > 600) { toast("최대 600분까지 가능해요"); v = 600; }
+    customMin.value = "";
+    customMin.blur();
+    setMinutes(v, "focus");
+  }
+  $("btnCustom").addEventListener("click", applyCustom);
+  customMin.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); applyCustom(); }
+    e.stopPropagation();
+  });
+
+  brightRange.addEventListener("input", function () {
+    setBrightness(parseInt(brightRange.value, 10), false);
+  });
+  brightRange.addEventListener("change", function () { toast("밝기 " + brightness + "%"); });
+
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (e.key === "Escape") { toggleOverlay(false); return; }
+    if (typing) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if (k === " ") { e.preventDefault(); if (!e.repeat) toggle(); }
+    else if (k === "r" || k === "R") { reset(true); }
+    else if (k === "h" || k === "H") { toggleOverlay(); }
+    else if (k === "Enter") { e.preventDefault(); toggleFullscreen(); }
+    else if (k === "f" || k === "F") { toggleFlip(); }
+    else if (k === "[") { setBrightness(brightness - 10, true); }
+    else if (k === "]") { setBrightness(brightness + 10, true); }
+  });
+
+  window.addEventListener("hashchange", function () {
+    var before = minutes + "/" + brightness + "/" + flipped;
+    readHash();
+    if (before !== minutes + "/" + brightness + "/" + flipped) {
+      applyScreen();
+      reset(false);
+    }
+  });
+
+  /* ---------- init ---------- */
+  readHash();
+  $("hashExample").textContent = "#m=" + minutes + "&b=" + brightness + "&f=" + (flipped ? 1 : 0);
+  totalMs = minutes * 60000;
+  remainingMs = totalMs;
+  applyScreen();
+  render();
+})();
+</script>
+</body>
+</html>
